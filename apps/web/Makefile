@@ -17,7 +17,8 @@ dev: setup   ## next dev on http://127.0.0.1:3000
 lint: setup   ## eslint + typecheck
 	$(NODE) sh -c 'npm run lint && npx next typegen && npx tsc --noEmit'
 
-test: build   ## smoke test: the image becomes healthy and / answers 200
+test: build   ## lib unit tests (node --test), then smoke test: the image becomes healthy and / answers 200
+	$(NODE) sh -c "node --test src/lib/*.test.ts"
 	@set -e; id=$$(docker run -d --rm $(IMAGE):$(TAG)); trap 'docker stop $$id >/dev/null' EXIT; \
 	for i in $$(seq 30); do [ "$$(docker inspect -f '{{.State.Health.Status}}' $$id)" = healthy ] && break; sleep 2; done; \
 	code=$$(docker exec $$id node -e "fetch('http://127.0.0.1:3000/').then(r=>console.log(r.status))"); \
