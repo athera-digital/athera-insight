@@ -2,6 +2,7 @@
 
 ## Current
 **Done:**
+- 2026-12-08 ETL core (`apps/etl/src/etl`): keyset cursor + overlap watermark per (tenant, job) in `etl_watermark`, runner (one failing job does not stop others, every job → `etl_job_run`), read-only PgSource, ClickHouse mart adapter, tenants from `ETL_TENANTS` + `ETL_<SLUG>_DSN`, loop every `ETL_INTERVAL_SECONDS` (0 = once). 9 Odoo 20 jobs: companies, partners, products, gl_accounts, sales_lines(+by_order), invoices, gl_lines(+by_move). Checks: `make lint test` (14 passed); e2e on a throwaway Odoo 20.0 (sale_management+account demo) + ClickHouse with repo DDL, ETL run twice rc=0: FINAL counts = PG (sales 44, GL 159, accounts 184, invoices 34), revenue 17670.50, P&L 104903.46, open AR 28/110016.13 and AP 6/-1244.54 all equal to PG.
 - 2026-12-08 ClickHouse DDL: `infra/clickhouse/init/01-schema.sql` (dims company/partner/product/gl_account, facts sales_line/invoice/gl_line, etl_watermark/job_run; `tenant` first key, ReplacingMergeTree(write_date, is_deleted), partition per tenant) + `02-views.sql` (v_sales_daily, v_open_invoices, v_pl_monthly); `make test` asserts them on a throwaway ClickHouse.
 - 2026-12-08 repo `athera-digital/athera-insight` created (public), main + staging pushed.
 - 2026-12-08 scaffold from the standard kit: web (Next.js placeholder page), etl (entrypoint + test), ClickHouse limits, CI/deploy/Dependabot.
@@ -10,8 +11,8 @@
 - —
 
 **Next:**
-1. Repo standard: `main` protection with check `ci` (after this PR's CI is green), environments staging/production, secrets `VPS_*` (owner), variable `APP=app-insight` (after the VPS slot exists).
-2. ETL core (runner, watermark, sink from efn `services/etl/efn_etl`) + jobs: sales (`sale_order_line`), invoices (`account_move`), GL (`account_move_line`); sources list per tenant — check: pytest + load from a local Odoo dump.
+1. Repo standard: ~~`main` protection with check `ci`~~ ✅ 2026-12-08; environments staging/production, secrets `VPS_*` (owner), variable `APP=app-insight` (after the VPS slot exists).
+2. ETL follow-ups: delete reconcile pass (`is_deleted = 1` for ids gone from the source) — check: pytest + e2e delete in local Odoo.
 3. Web: shell, ChartCard/EChart/DataTable/FilterBar, ClickHouse client, pages Sales / Receivables / P&L — check: smoke test + page queries with tenant filter.
 4. SSO: Odoo addon (in `athera-odoo-shared`, so Athera ERP and client Odoo both get it) issuing an HMAC token → `POST /sso` → session cookie with tenant — check: tests on both sides.
 5. VPS: ClickHouse platform service (athera-infra), read-only Postgres roles for `athera_erp` + `demo_prod`, `make app-new APP=insight`, compose with web+etl, deploy `v0.1.0` — check: `curl -sI https://insight.athera-digital.com` 200.

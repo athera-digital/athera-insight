@@ -14,3 +14,7 @@ Platform-wide decisions live in `athera-infra/docs/DECISIONS.md`.
 | 2026-12-08 | MVP sources: Athera ERP (`athera_erp`) + `demo_prod`; data: sales, invoices/receivables, GL P&L | Owner Q3 (stock/POS modules are not installed yet) |
 | 2026-12-08 | Mart keys: ORDER BY only immutable ids `(tenant, company_id, id)`, PARTITION BY tenant, `ReplacingMergeTree(write_date, is_deleted)`; dashboards read `v_*` views with FINAL | Dedup must survive edited dates and overlap-window reloads; dropping a tenant = drop partition. Differs from efn (date in key, monthly partitions) |
 | 2026-12-08 | DDL is idempotent SQL in `infra/clickhouse/init/`; tested in CI by applying it twice on a throwaway ClickHouse with the prod limits | Catches broken DDL/views before deploy |
+| 2026-12-08 | `main` protected: required check `ci`, no force-push/deletion, no required review (solo owner) | Owner OK in chat |
+| 2026-12-08 | ETL tenants via env: `ETL_TENANTS=<slug,…>` + `ETL_<SLUG>_DSN` (+ optional `_NAME`); all sources Odoo until a non-Odoo client exists | Fits app-slot `app.env`; no config file to mount |
+| 2026-12-08 | Facts with header state (sales, GL) use two jobs: line write_date and header write_date cursors, both writing `write_date` = GREATEST(line, header) | Confirm/post writes the header only; same pattern as efn |
+| 2026-12-08 | `dim_gl_account.code` = the code of the lowest company id in Odoo `code_store` | Odoo 18+ has per-company codes; mart keeps one row per account |
