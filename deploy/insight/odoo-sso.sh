@@ -14,16 +14,16 @@ key=$(grep "^INSIGHT_SSO_KEY_${tenant^^}=" /srv/athera/internal/insight/web.env 
 [[ $key =~ ^[0-9a-f]{64}$ ]] || { echo "no SSO key for $tenant in web.env (run install.sh)" >&2; exit 1; }
 
 cd "$dir"
-# The script reaches odoo shell on stdin; the key travels in its environment, not on a command line.
-docker compose run --rm -T -e INSIGHT_TENANT="$tenant" -e INSIGHT_KEY="$key" odoo \
-  odoo shell -d "$db" --no-http --log-level=warn <<'PY'
+# Work inside the running container: `compose run` would take IMAGE_TAG from .env, which athera-deploy does not update.
+# /entrypoint.sh supplies the DB host/user/password from the container's env and secret file.
+docker compose exec -T odoo /entrypoint.sh odoo -d "$db" -i athera_insight --stop-after-init --no-http --log-level=warn
+# The script reaches odoo shell on stdin; the key is passed by name (-e VAR) from this environment, never in argv.
+export INSIGHT_TENANT=$tenant INSIGHT_KEY=$key
+docker compose exec -T -e INSIGHT_TENANT -e INSIGHT_KEY odoo /entrypoint.sh odoo shell -d "$db" --no-http \
+  --log-level=warn <<'PY'
 import os
-module = env["ir.module.module"].search([("name", "=", "athera_insight")])
-if not module:
-    env["ir.module.module"].update_list()
-    module = env["ir.module.module"].search([("name", "=", "athera_insight")])
-if module.state != "installed":
-    module.button_immediate_install()
+module = env["ir.module.module"].search([("name", "=", "athera_insight"), ("state", "=", "installed")])
+assert module, "athera_insight is not installed"
 params = env["ir.config_parameter"].sudo()
 params.set_str("athera_insight.tenant", os.environ["INSIGHT_TENANT"])
 params.set_str("athera_insight.sso_key", os.environ["INSIGHT_KEY"])
