@@ -13,6 +13,10 @@ from etl.jobs import Job
 log = logging.getLogger(__name__)
 
 
+class SourceTableMissing(Exception):
+    """The source lacks a table the job reads (e.g. the Odoo app is not installed): the job is skipped, not failed."""
+
+
 class Source(Protocol):
     def fetch(self, sql: str, cursor: Cursor, limit: int) -> list[dict[str, Any]]: ...
 
@@ -68,17 +72,26 @@ def run_tenant(
     batch_size: int,
     max_pages: int,
 ) -> list[JobResult]:
-    """All jobs of one tenant. One failing job does not stop the others; every job is logged to etl_job_run."""
+    """All jobs of one tenant. One failing job does not stop the others; every job is logged to etl_job_run
+    (ok | error | skipped)."""
     results = []
     for job in jobs:
         started = time.monotonic()
+        status = "ok"
         try:
             result = run_job(tenant, job, source, mart, overlap, batch_size, max_pages)
+        except SourceTableMissing as exc:
+            status, result = "skipped", JobResult(job.name, 0, 0, str(exc)[:1000])
         except Exception as exc:
             log.exception("tenant=%s job=%s failed", tenant, job.name)
             result = JobResult(job.name, 0, 0, f"{type(exc).__name__}: {exc}"[:1000])
         ms = int((time.monotonic() - started) * 1000)
-        mart.record_run(tenant, job.name, "error" if result.error else "ok", result.rows, ms, result.error)
-        log.info("tenant=%s job=%s rows=%d pages=%d ms=%d", tenant, job.name, result.rows, result.pages, ms)
+        if result.error and status == "ok":
+            status = "error"
+        mart.record_run(tenant, job.name, status, result.rows, ms, result.error)
+        if status == "skipped":
+            log.info("tenant=%s job=%s skipped: %s", tenant, job.name, result.error)
+        else:
+            log.info("tenant=%s job=%s rows=%d pages=%d ms=%d", tenant, job.name, result.rows, result.pages, ms)
         results.append(result)
     return results

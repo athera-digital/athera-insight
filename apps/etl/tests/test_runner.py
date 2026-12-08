@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from etl.cursor import EPOCH, Cursor, advance, start_cursor
 from etl.jobs import Job
-from etl.runner import run_job, run_tenant
+from etl.runner import SourceTableMissing, run_job, run_tenant
 
 T0 = datetime(2026, 12, 1, tzinfo=UTC)
 
@@ -86,3 +86,15 @@ def test_cursor_helpers():
     assert start_cursor(None, timedelta(minutes=5)) == Cursor(EPOCH, 0)
     assert start_cursor(Cursor(EPOCH, 3), timedelta(minutes=5)) == Cursor(EPOCH, 0)
     assert advance(Cursor(T0, 5), Cursor(T0, 2)) == Cursor(T0, 5)
+
+
+def test_missing_source_table_is_skipped_not_failed():
+    class NoTable:
+        def fetch(self, sql, cursor, limit):
+            raise SourceTableMissing('relation "sale_order_line" does not exist')
+
+    mart = FakeMart()
+    results = run_tenant("acme", [JOB], NoTable(), mart, timedelta(0), 10, 10)
+    assert results[0].error == 'relation "sale_order_line" does not exist'
+    assert [(j, s) for _, j, s, _, _ in mart.runs] == [("j", "skipped")]
+    assert mart.watermarks == {}

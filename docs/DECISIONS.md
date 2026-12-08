@@ -30,3 +30,4 @@ Platform-wide decisions live in `athera-infra/docs/DECISIONS.md`.
 | 2026-12-08 | Separate env files: `web.env` (ClickHouse read-only user, session secret, SSO keys) and `etl.env` (ClickHouse ETL user, Postgres DSNs) | Least privilege per container |
 | 2026-12-08 | Postgres role `insight_ro`: CONNECT + SELECT on the ETL tables only (res_users: id, partner_id), `default_transaction_read_only` | Never read password hashes or write to a source |
 | 2026-12-08 | First Insight users: `admin` in each Odoo DB; others are added to *Athera Insight User* in Odoo by its admin | Owner default |
+| 2026-12-08 | A job whose source table does not exist (Odoo app not installed) is recorded as `skipped` with a one-line INFO log, not `error` with a traceback | New tenants rarely have every app installed; keeps logs readable (owner OK) |

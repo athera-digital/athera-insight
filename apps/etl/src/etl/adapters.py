@@ -9,6 +9,7 @@ from clickhouse_connect.driver.client import Client
 from psycopg.rows import dict_row
 
 from etl.cursor import Cursor, to_utc
+from etl.runner import SourceTableMissing
 
 
 class PgSource:
@@ -30,7 +31,10 @@ class PgSource:
             application_name="athera-insight-etl",
             connect_timeout=10,
         ) as conn:
-            return conn.execute(sql, params).fetchall()
+            try:
+                return conn.execute(sql, params).fetchall()
+            except psycopg.errors.UndefinedTable as exc:
+                raise SourceTableMissing(str(exc).splitlines()[0]) from exc
 
 
 class ClickHouseMart:
