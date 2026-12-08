@@ -1,12 +1,12 @@
-"""Athera Insight ETL: loads every configured tenant into the ClickHouse mart, then sleeps `interval_seconds`
-(0 = run once and exit)."""
+"""Athera Insight ETL: applies the mart schema, then loads every configured tenant into the ClickHouse mart and
+sleeps `interval_seconds` (0 = run once and exit)."""
 
 import logging
 import time
 
 import clickhouse_connect
 
-from etl import config
+from etl import config, schema
 from etl.adapters import ClickHouseMart, PgSource
 from etl.jobs import ODOO_JOBS
 from etl.runner import run_tenant
@@ -32,16 +32,20 @@ def main() -> None:
     settings = config.load()
     if not settings.tenants:
         log.warning("no tenants configured (ETL_TENANTS is empty)")
-        return
-    client = clickhouse_connect.get_client(
-        host=settings.ch_host,
-        port=settings.ch_port,
-        username=settings.ch_user,
-        password=settings.ch_password,
-        database=settings.ch_database,
-        connect_timeout=10,
-        send_receive_timeout=300,
-    )
+
+    def connect(database: str | None):
+        return clickhouse_connect.get_client(
+            host=settings.ch_host,
+            port=settings.ch_port,
+            username=settings.ch_user,
+            password=settings.ch_password,
+            database=database,
+            connect_timeout=10,
+            send_receive_timeout=300,
+        )
+
+    log.info("schema: %d statements applied", schema.apply(connect(None)))
+    client = connect(settings.ch_database)
     mart = ClickHouseMart(client)
     while True:
         failed = run_once(settings, mart)

@@ -1,0 +1,38 @@
+# Athera Insight runtime, /srv/athera/internal/insight (install.sh). Deployed by `athera-deploy insight <tag>`;
+# routed by athera-infra platform/proxy/dynamic/insight.yml to alias athera-insight. ClickHouse = athera-infra
+# platform/clickhouse on the internal `analytics` network. web.env / etl.env: install.sh (root:deploy 640).
+name: insight
+
+services:
+  web:
+    image: ghcr.io/athera-digital/athera-insight:${IMAGE_TAG:?set IMAGE_TAG}
+    restart: unless-stopped
+    env_file: ./web.env       # ClickHouse read-only user, session secret, SSO keys
+    networks:
+      proxy:
+        aliases: [athera-insight]
+      analytics: {}
+    mem_limit: 512m
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  etl:
+    image: ghcr.io/athera-digital/athera-insight-etl:${IMAGE_TAG:?set IMAGE_TAG}
+    restart: unless-stopped
+    env_file: ./etl.env       # ClickHouse ETL user, tenants, read-only Postgres DSNs
+    networks:
+      analytics: {}
+      db: {}
+    mem_limit: 256m
+    read_only: true
+    tmpfs:
+      - /tmp
+
+networks:
+  proxy:
+    external: true
+  analytics:
+    external: true
+  db:
+    external: true

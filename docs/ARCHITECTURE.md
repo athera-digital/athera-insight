@@ -9,7 +9,7 @@ holding the tenant; every query filters by that tenant.
 ## Services
 | Service | Tech | Port | Notes |
 |---|---|---|---|
-| web | Next.js 16 standalone | 3000 | app slot `insight`, alias `app-insight` |
+| web | Next.js 16 standalone | 3000 | `/srv/athera/internal/insight`, alias `athera-insight` |
 | etl | Python 3.12 worker | — | reads sources read-only, writes ClickHouse |
 | clickhouse | ClickHouse 26.8 LTS | 8123 (internal) | local: compose; VPS: platform service, capped memory/threads |
 
@@ -18,4 +18,5 @@ Mart tables (planned): `fact_sales_line`, `fact_invoice`, `fact_gl_line`, dims c
 `etl_watermark`, `etl_job_run` — all keyed by `tenant`.
 
 ## Deploy
-Local: `make up` · Production: tag `v*` → GHCR images `athera-insight` + `athera-insight-etl` → `athera-deploy app-insight <tag>`.
+Local: `make up` · Production: tag `v*` → GHCR images `athera-insight` + `athera-insight-etl` → `athera-deploy insight <tag>`
+(`deploy/insight/`: compose, one-time `install.sh`, `odoo-sso.sh` per Odoo DB). ClickHouse = athera-infra `platform/clickhouse`.
