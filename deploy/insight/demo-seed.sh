@@ -4,6 +4,8 @@
 #   sudo deploy/insight/demo-seed.sh [compose dir] [db]     default /srv/athera/odoo-saas/shared demo_prod
 # Installs Sales + Invoicing, then creates fictional customers, vendors and products, ~30 confirmed orders over the
 # last 6 months, invoices (most paid, some open across the aging buckets) and a few vendor bills. Only for demo_prod.
+# Afterwards re-run `sudo deploy/insight/install.sh demo=demo_prod`: insight_ro only gets SELECT on tables that
+# existed when install.sh ran, so tables of newly installed modules need the grants again (same after any new module).
 set -euo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
