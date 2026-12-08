@@ -17,7 +17,7 @@
 - —
 
 **Next:**
-0. Owner: test SSO from Athera ERP + demo Odoo (dashboards should show demo data).
+0. Owner: test SSO from Athera ERP (demo ✅ 2026-12-08, owner).
 1. Repo standard: ~~`main` protection~~ ✅, ~~environments~~ ✅ 2026-12-08; secrets `VPS_*` (owner runs the helper script), variable `APP=insight`.
 2. ETL follow-ups: delete reconcile pass (`is_deleted = 1` for ids gone from the source) — check: pytest + e2e delete in local Odoo.
 3. VPS: ClickHouse platform service (athera-infra), read-only Postgres roles for `athera_erp` + `demo_prod`, `make app-new APP=insight`, compose with web+etl, app.env (`INSIGHT_SESSION_SECRET`, `INSIGHT_SSO_KEY_ATHERA/DEMO`, ETL DSNs), deploy `v0.1.0`; athera-odoo `v0.2.0` with `athera_insight` installed + configured in `athera_erp` (tenant `athera`) and `demo_prod` (tenant `demo`) — check: `curl -sI https://insight.athera-digital.com` 200 and SSO from both Odoo DBs.
