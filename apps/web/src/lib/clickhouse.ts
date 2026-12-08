@@ -12,11 +12,15 @@ export class QueryError extends Error {
 }
 
 /**
- * Runs a named catalog query over ClickHouse HTTP. The tenant always comes from the session; filters supply the
+ * Runs a named catalog query over ClickHouse HTTP. Tenant and allowed companies always come from the session; filters supply the
  * rest. Errors are logged server-side with a reference; the UI only gets the reference.
  */
 export async function query<T>(name: QueryName, session: Session, filters?: Partial<Filters>): Promise<T[]> {
-  const params = new URLSearchParams({ default_format: "JSON", param_tenant: session.tenant });
+  const params = new URLSearchParams({
+    default_format: "JSON",
+    param_tenant: session.tenant,
+    param_cids: `[${session.cids.join(",")}]`,
+  });
   for (const [k, v] of Object.entries(filters ?? {})) {
     if (k !== "range" && v !== undefined) params.set(`param_${k}`, String(v));
   }

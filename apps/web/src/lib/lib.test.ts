@@ -8,6 +8,7 @@ import { fillDays, topN } from "./series.ts";
 test("every catalog query is scoped by the session tenant", () => {
   for (const [name, sql] of Object.entries(QUERIES)) {
     assert.match(sql, /\btenant = \{tenant:String\}/, name);
+    if (sql.includes("company_id")) assert.match(sql, /has\(\{cids:Array\(UInt32\)\}, company_id\)/, name);
   }
 });
 

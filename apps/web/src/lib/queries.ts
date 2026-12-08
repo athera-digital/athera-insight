@@ -1,13 +1,15 @@
-// The only SQL the web app sends. Every query is scoped by {tenant:String}, which lib/clickhouse.ts fills from the
-// session; the test asserts the tenant filter is present in every entry. Other parameters come from lib/filters.ts.
+// The only SQL the web app sends. Every query is scoped by {tenant:String} and, where it reads company_id, by
+// {cids:Array(UInt32)} (the companies the Odoo user may access); lib/clickhouse.ts fills both from the session and the
+// test asserts them. Other parameters come from lib/filters.ts. Empty cids = local dev session only (all companies).
 
-const COMPANY = "({company:UInt32} = 0 OR company_id = {company:UInt32})";
+const CIDS = "(empty({cids:Array(UInt32)}) OR has({cids:Array(UInt32)}, company_id))";
+const COMPANY = `({company:UInt32} = 0 OR company_id = {company:UInt32}) AND ${CIDS}`;
 const SALES_SCOPE = `tenant = {tenant:String} AND ${COMPANY} AND day BETWEEN {from:Date} AND {to:Date}`;
 
 export const QUERIES = {
   companies: `
     SELECT company_id, name FROM insight.dim_company FINAL
-    WHERE tenant = {tenant:String} AND is_deleted = 0 ORDER BY company_id LIMIT 100`,
+    WHERE tenant = {tenant:String} AND ${CIDS} AND is_deleted = 0 ORDER BY company_id LIMIT 100`,
 
   freshness: `
     SELECT max(run_ts) AS last_ok FROM insight.etl_job_run

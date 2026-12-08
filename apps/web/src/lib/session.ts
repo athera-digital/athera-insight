@@ -1,14 +1,21 @@
 import "server-only";
-import { connection } from "next/server";
+import { cookies } from "next/headers";
+import { openSession, type Session } from "./sso";
 
-export type Session = { tenant: string };
+export type { Session };
+export const SESSION_COOKIE = "insight_session";
 
 /**
- * The signed-in user's session. SSO from Odoo (PROGRESS Next 4) will read a signed cookie here. Until then only
- * INSIGHT_DEV_TENANT (local development, never set on the VPS) yields a session; otherwise every page goes to /login.
+ * The signed-in user's session from the cookie set by /sso. Outside production, INSIGHT_DEV_TENANT gives a local
+ * session without SSO (all companies); the production image ignores it.
  */
 export async function getSession(): Promise<Session | null> {
-  await connection(); // per request, never baked in at build time
-  const tenant = process.env.INSIGHT_DEV_TENANT ?? "";
-  return /^[a-z][a-z0-9]{1,29}$/.test(tenant) ? { tenant } : null;
+  const value = (await cookies()).get(SESSION_COOKIE)?.value;
+  const session = openSession(value, process.env.INSIGHT_SESSION_SECRET ?? "", Date.now() / 1000);
+  if (session) return session;
+  const dev = process.env.INSIGHT_DEV_TENANT ?? "";
+  if (process.env.NODE_ENV !== "production" && /^[a-z][a-z0-9]{1,29}$/.test(dev)) {
+    return { tenant: dev, sub: 0, name: "dev", cids: [], exp: 0 };
+  }
+  return null;
 }

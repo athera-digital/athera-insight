@@ -22,3 +22,6 @@ Platform-wide decisions live in `athera-infra/docs/DECISIONS.md`.
 | 2026-12-08 | Web queries ClickHouse over plain HTTP `fetch` from a named catalog (`lib/queries.ts`), no client library; tenant only from the session (`lib/session.ts`), filters from the URL | Fewer deps; one place to audit tenant scoping (unit test asserts it) |
 | 2026-12-08 | Until SSO, `INSIGHT_DEV_TENANT` (local only, never on the VPS) is the only way to get a session; otherwise `/login` | Lets the dashboard be built and tested before SSO (Next 3) |
 | 2026-12-08 | Web unit tests run with `node --test` (Node 24 type stripping), no test framework | Pure lib modules only; no extra dependency |
+| 2026-12-08 | Session = signed cookie `insight_session` (HMAC-SHA256 with `INSIGHT_SESSION_SECRET`, httpOnly, SameSite=Lax, 8 h, Secure behind HTTPS); no server-side session store; one-use SSO jti kept in process memory (one replica) | efn ADR-041 pattern; no Redis/DB for one app |
+| 2026-12-08 | Dashboard queries are scoped to the Odoo user's companies (`cids` from the token) on top of the tenant | Multi-company tenants: a user must not see companies Odoo hides from them |
+| 2026-12-08 | `INSIGHT_DEV_TENANT` works only when `NODE_ENV` is not production; the image ignores it | SSO is the only way in on the VPS |
