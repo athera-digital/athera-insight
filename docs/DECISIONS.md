@@ -1,0 +1,14 @@
+# Decisions
+
+One line per decision. Claude reads this before asking questions and must not re-open these unless asked.
+Platform-wide decisions live in `athera-infra/docs/DECISIONS.md`.
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-12-08 | Monorepo: `apps/web` (Next.js 16.5, Node 24 like the website) + `apps/etl` (Python 3.12, uv) + `infra/clickhouse` | Owner: Insight = Next.js dashboard over a ClickHouse mart loaded from Odoo and other DBs |
+| 2026-12-08 | Reuse `BIma-Creative-Tech/efn-platform` (ETL core, ClickHouse DDL, dashboard components, Odoo HMAC SSO) but not its ESB/F&B-specific parts | Owner: faster than starting from scratch; F&B pages there read a non-Odoo POS source |
+| 2026-12-08 | One shared platform for all tenants; tenant column in every mart table + row policies (efn uses company ids, we add `tenant`) | Owner: internal Odoo, client Odoo and non-Odoo client databases |
+| 2026-12-08 | ClickHouse 26.8 LTS, capped: 1.5 GiB server memory, `max_threads` 2, 512 MiB per query, 2 background merges | Owner: ClickHouse with limited threads (shared 15 GiB VPS) |
+| 2026-12-08 | Two images, one deploy: `athera-insight` (web, port 3000) and `athera-insight-etl`; both run in app slot `insight` | App-slot contract is one web container; the ETL is a worker beside it |
+| 2026-12-08 | Make targets run in containers (as the website repo); no Node/uv on the host | VPS has no Node toolchain; same pattern as `athera-digital-website` |
+| 2026-12-08 | MVP sources: Athera ERP (`athera_erp`) + `demo_prod`; data: sales, invoices/receivables, GL P&L | Owner Q3 (stock/POS modules are not installed yet) |

@@ -1,0 +1,9 @@
+<!-- Per-query caps for every user (default profile). -->
+<clickhouse>
+    <profiles>
+        <default>
+            <max_threads>2</max_threads>
+            <max_memory_usage>536870912</max_memory_usage> <!-- 512 MiB per query -->
+        </default>
+    </profiles>
+</clickhouse>
