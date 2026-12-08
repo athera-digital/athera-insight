@@ -12,7 +12,7 @@
 
 **Next:**
 1. Repo standard: ~~`main` protection with check `ci`~~ ✅ 2026-12-08; environments staging/production, secrets `VPS_*` (owner), variable `APP=app-insight` (after the VPS slot exists).
-2. ETL follow-ups: delete reconcile pass (`is_deleted = 1` for ids gone from the source), `.env.example` ETL vars (`ETL_TENANTS`, `ETL_<SLUG>_DSN`, `CLICKHOUSE_HOST`; Claude's deny rule blocks `.env*` → owner or allow) — check: pytest + e2e delete in local Odoo.
+2. ETL follow-ups: delete reconcile pass (`is_deleted = 1` for ids gone from the source) — check: pytest + e2e delete in local Odoo.
 3. Web: shell, ChartCard/EChart/DataTable/FilterBar, ClickHouse client, pages Sales / Receivables / P&L — check: smoke test + page queries with tenant filter.
 4. SSO: Odoo addon (in `athera-odoo-shared`, so Athera ERP and client Odoo both get it) issuing an HMAC token → `POST /sso` → session cookie with tenant — check: tests on both sides.
 5. VPS: ClickHouse platform service (athera-infra), read-only Postgres roles for `athera_erp` + `demo_prod`, `make app-new APP=insight`, compose with web+etl, deploy `v0.1.0` — check: `curl -sI https://insight.athera-digital.com` 200.
