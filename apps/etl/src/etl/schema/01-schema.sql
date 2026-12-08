@@ -184,7 +184,7 @@ CREATE TABLE IF NOT EXISTS insight.etl_job_run
     tenant       LowCardinality(String),
     job          LowCardinality(String),
     run_ts       DateTime64(6, 'UTC'),
-    status       LowCardinality(String),         -- ok | error
+    status       LowCardinality(String),         -- ok | error | skipped
     rows         UInt64,
     duration_ms  UInt64,
     error        String DEFAULT '',
