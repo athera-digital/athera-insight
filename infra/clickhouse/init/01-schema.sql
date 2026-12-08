@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS insight.fact_sales_line
     qty_invoiced  Decimal(18, 3),
     price_unit    Decimal(18, 2),
     discount_pct  Decimal(6, 2),
-    subtotal      Decimal(18, 2),                -- untaxed, company currency
+    subtotal      Decimal(18, 2),                -- untaxed, order currency (`currency`)
     tax_amount    Decimal(18, 2),
     total         Decimal(18, 2),
     currency      LowCardinality(String),
