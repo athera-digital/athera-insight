@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { openSession, type Session } from "./sso";
 
 export type { Session };
@@ -10,6 +11,8 @@ export const SESSION_COOKIE = "insight_session";
  * session without SSO (all companies); the production image ignores it.
  */
 export async function getSession(): Promise<Session | null> {
+  // Session expiry reads the clock: render at request time, never in a (partial) prerender.
+  await connection();
   const value = (await cookies()).get(SESSION_COOKIE)?.value;
   const session = openSession(value, process.env.INSIGHT_SESSION_SECRET ?? "", Date.now() / 1000);
   if (session) return session;
