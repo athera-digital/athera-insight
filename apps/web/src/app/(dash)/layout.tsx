@@ -22,6 +22,9 @@ export default function DashLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <Freshness />
         </Suspense>
+        <form method="post" action="/logout">
+          <button type="submit">Keluar</button>
+        </form>
       </header>
       <main>
         <Suspense fallback={<p className="muted">Memuat…</p>}>{children}</Suspense>
