@@ -9,6 +9,9 @@ updates:
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: weekly }
+    ignore:  # stay on the LTS line used in prod (infra platform/clickhouse)
+      - dependency-name: clickhouse/clickhouse-server
+        update-types: [version-update:semver-major, version-update:semver-minor]
   - package-ecosystem: npm
     directory: /apps/web
     schedule: { interval: weekly }
