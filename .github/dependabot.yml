@@ -6,6 +6,11 @@ updates:
   - package-ecosystem: docker
     directories: [/apps/web, /apps/etl]
     schedule: { interval: weekly }
+    ignore:  # runtime upgrades are deliberate: Node 24 LTS, Python 3.12 (build stage must move too)
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: weekly }
@@ -16,6 +21,11 @@ updates:
     directory: /apps/web
     schedule: { interval: weekly }
     groups: { minor-and-patch: { update-types: [minor, patch] } }
+    ignore:
+      - dependency-name: "@types/node"  # match the Node 24 runtime
+        update-types: [version-update:semver-major]
+      - dependency-name: typescript  # TS 7 unsupported by typescript-eslint
+        update-types: [version-update:semver-major]
   - package-ecosystem: uv
     directory: /apps/etl
     schedule: { interval: weekly }
