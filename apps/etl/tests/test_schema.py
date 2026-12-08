@@ -1,0 +1,16 @@
+from etl.schema import schema_files, statements
+
+
+def test_statements_split_and_drop_comments():
+    sql = "-- head; note\nCREATE TABLE a (x UInt8);\n\n-- only a comment\nCREATE VIEW v AS\nSELECT 1;"
+    assert statements(sql) == ["CREATE TABLE a (x UInt8)", "CREATE VIEW v AS\nSELECT 1"]
+
+
+def test_packaged_schema_is_ordered_and_idempotent():
+    files = schema_files()
+    assert [n for n, _ in files] == ["01-schema.sql", "02-views.sql"]
+    stmts = [s for _, sql in files for s in statements(sql)]
+    assert stmts[0] == "CREATE DATABASE IF NOT EXISTS insight"
+    idempotent = ("CREATE DATABASE IF NOT EXISTS", "CREATE TABLE IF NOT EXISTS", "CREATE OR REPLACE VIEW")
+    for s in stmts:
+        assert s.startswith(idempotent), s

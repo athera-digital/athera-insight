@@ -23,7 +23,7 @@ arrive via SSO from Odoo (Athera admins from Athera ERP, client users from their
 ## Folder map
 - `apps/web/` — Next.js dashboard (`src/app`), own Dockerfile/Makefile
 - `apps/etl/` — Python ETL (`src/etl`, `tests/`), own Dockerfile/Makefile
-- `infra/clickhouse/` — limits (`config.d`, `users.d`), DDL `init/NN-*.sql` (idempotent, `tenant` first key), `test/` fixture + view assertions
+- `infra/clickhouse/` — local limits (`config.d`, `users.d`), `test/` fixture + view assertions; DDL lives in `apps/etl/src/etl/schema/NN-*.sql` (idempotent, applied by the ETL at start)
 - `docs/` — PROGRESS, DECISIONS, ARCHITECTURE
 
 ## Project-specific rules
