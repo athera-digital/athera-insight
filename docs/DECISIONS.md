@@ -18,3 +18,7 @@ Platform-wide decisions live in `athera-infra/docs/DECISIONS.md`.
 | 2026-12-08 | ETL tenants via env: `ETL_TENANTS=<slug,…>` + `ETL_<SLUG>_DSN` (+ optional `_NAME`); all sources Odoo until a non-Odoo client exists | Fits app-slot `app.env`; no config file to mount |
 | 2026-12-08 | Facts with header state (sales, GL) use two jobs: line write_date and header write_date cursors, both writing `write_date` = GREATEST(line, header) | Confirm/post writes the header only; same pattern as efn |
 | 2026-12-08 | `dim_gl_account.code` = the code of the lowest company id in Odoo `code_store` | Odoo 18+ has per-company codes; mart keeps one row per account |
+| 2026-12-08 | Web UI copy in Bahasa Indonesia (`lang="id"`, id-ID number/date formats); code and identifiers in English | Users are Indonesian Odoo users; scaffold already set `lang="id"` |
+| 2026-12-08 | Web queries ClickHouse over plain HTTP `fetch` from a named catalog (`lib/queries.ts`), no client library; tenant only from the session (`lib/session.ts`), filters from the URL | Fewer deps; one place to audit tenant scoping (unit test asserts it) |
+| 2026-12-08 | Until SSO, `INSIGHT_DEV_TENANT` (local only, never on the VPS) is the only way to get a session; otherwise `/login` | Lets the dashboard be built and tested before SSO (Next 3) |
+| 2026-12-08 | Web unit tests run with `node --test` (Node 24 type stripping), no test framework | Pure lib modules only; no extra dependency |
