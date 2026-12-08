@@ -2,6 +2,7 @@
 
 ## Current
 **Done:**
+- 2026-12-08 `v0.1.2` deployed (Deploy run 47987734967, owner approved): web+etl on `v0.1.2`, web healthy, `curl -sI https://insight.athera-digital.com` → 307, ETL 0 errors (demo sales_lines 67), no `Date.now` errors in web log.
 - 2026-12-08 Demo data: owner ran `demo-seed.sh`, then ETL hit `permission denied` (grants only cover tables existing at install time) → owner re-ran `install.sh demo=demo_prod`; ETL 03:18: demo products 6, sales_lines 67, invoices 30, gl_lines 154, 0 errors. Note added to `demo-seed.sh` (PR #15).
 - 2026-12-08 Deployed: `v0.1.1` live (`insight-web-1` healthy, `insight-etl-1` loading tenants `athera` + `demo`, ClickHouse healthy); `curl -sI https://insight.athera-digital.com` → 307 (login). Bug: `/sales` logged Next "Date.now() while prerendering" → PR #14 (`await connection()` in `getSession`); check: v0.1.1 image 2 errors on GET /sales, fixed image 0; `make lint test` pass.
 - 2026-12-08 Deploy files: `deploy/insight/compose.yaml` (web: proxy alias `athera-insight` + analytics; etl: analytics + db; read-only rootfs), `install.sh` (role `insight_ro` with SELECT on the ETL tables only, res_users id/partner_id; web.env/etl.env 640 root:deploy; allowlist `insight`; DNS), `odoo-sso.sh` (install addon + tenant/key + admin in group). ETL applies the DDL at start (moved to `apps/etl/src/etl/schema/`). Environments staging/production created (production reviewer, `v*`). Checks: etl `make lint test` 16 passed; ETL image applied the schema twice as `insight_etl` on a ClickHouse with the infra users config (14 statements, 13 tables/views); install.sh SQL twice on a throwaway Postgres: missing tables skipped, res_users.password denied, INSERT/CREATE refused; shellcheck clean.
@@ -16,7 +17,7 @@
 - —
 
 **Next:**
-0. Owner: merge #14, tag `v0.1.2` (approve production deploy); run `sudo deploy/insight/demo-seed.sh` once (demo_prod has no Sales/Invoicing yet: ETL skips those jobs); test SSO from ERP + demo Odoo.
+0. Owner: test SSO from Athera ERP + demo Odoo (dashboards should show demo data).
 1. Repo standard: ~~`main` protection~~ ✅, ~~environments~~ ✅ 2026-12-08; secrets `VPS_*` (owner runs the helper script), variable `APP=insight`.
 2. ETL follow-ups: delete reconcile pass (`is_deleted = 1` for ids gone from the source) — check: pytest + e2e delete in local Odoo.
 3. VPS: ClickHouse platform service (athera-infra), read-only Postgres roles for `athera_erp` + `demo_prod`, `make app-new APP=insight`, compose with web+etl, app.env (`INSIGHT_SESSION_SECRET`, `INSIGHT_SSO_KEY_ATHERA/DEMO`, ETL DSNs), deploy `v0.1.0`; athera-odoo `v0.2.0` with `athera_insight` installed + configured in `athera_erp` (tenant `athera`) and `demo_prod` (tenant `demo`) — check: `curl -sI https://insight.athera-digital.com` 200 and SSO from both Odoo DBs.
