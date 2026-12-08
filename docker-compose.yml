@@ -28,6 +28,7 @@ services:
     volumes:
       - ./infra/clickhouse/config.d/limits.xml:/etc/clickhouse-server/config.d/limits.xml:ro
       - ./infra/clickhouse/users.d/limits.xml:/etc/clickhouse-server/users.d/limits.xml:ro
+      - ./infra/clickhouse/init:/docker-entrypoint-initdb.d:ro   # runs only on an empty volume
       - clickhouse_data:/var/lib/clickhouse
     ulimits:
       nofile: { soft: 262144, hard: 262144 }

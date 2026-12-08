@@ -15,7 +15,7 @@ dev: setup   ## next dev on http://127.0.0.1:3000
 		$(NODE_IMAGE) npx next dev -H 0.0.0.0
 
 lint: setup   ## eslint + typecheck
-	$(NODE) sh -c 'npm run lint && npx tsc --noEmit'
+	$(NODE) sh -c 'npm run lint && npx next typegen && npx tsc --noEmit'
 
 test: build   ## smoke test: the image becomes healthy and / answers 200
 	@set -e; id=$$(docker run -d --rm $(IMAGE):$(TAG)); trap 'docker stop $$id >/dev/null' EXIT; \

@@ -12,3 +12,5 @@ Platform-wide decisions live in `athera-infra/docs/DECISIONS.md`.
 | 2026-12-08 | Two images, one deploy: `athera-insight` (web, port 3000) and `athera-insight-etl`; both run in app slot `insight` | App-slot contract is one web container; the ETL is a worker beside it |
 | 2026-12-08 | Make targets run in containers (as the website repo); no Node/uv on the host | VPS has no Node toolchain; same pattern as `athera-digital-website` |
 | 2026-12-08 | MVP sources: Athera ERP (`athera_erp`) + `demo_prod`; data: sales, invoices/receivables, GL P&L | Owner Q3 (stock/POS modules are not installed yet) |
+| 2026-12-08 | Mart keys: ORDER BY only immutable ids `(tenant, company_id, id)`, PARTITION BY tenant, `ReplacingMergeTree(write_date, is_deleted)`; dashboards read `v_*` views with FINAL | Dedup must survive edited dates and overlap-window reloads; dropping a tenant = drop partition. Differs from efn (date in key, monthly partitions) |
+| 2026-12-08 | DDL is idempotent SQL in `infra/clickhouse/init/`; tested in CI by applying it twice on a throwaway ClickHouse with the prod limits | Catches broken DDL/views before deploy |

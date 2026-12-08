@@ -1,7 +1,7 @@
 # Standard contract — CI and Claude only ever call these targets. Everything runs in containers.
 .PHONY: setup dev lint test build up down logs
 
-APPS := apps/web apps/etl
+APPS := apps/web apps/etl infra/clickhouse
 COMPOSE ?= docker compose
 
 setup:   ## install deps per app, copy .env

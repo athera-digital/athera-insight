@@ -1,0 +1,25 @@
+-- Two tenants; t1 has an order line loaded twice (overlap window), a deleted line, an open and a paid invoice.
+INSERT INTO insight.dim_product (tenant, product_id, template_id, default_code, name, category, product_type, active, write_date) VALUES
+    ('t1', 1, 1, 'HOST', 'Hosting', 'Services', 'service', 1, '2026-01-01 00:00:00');
+INSERT INTO insight.dim_partner (tenant, partner_id, name, is_company, city, country, write_date) VALUES
+    ('t1', 7, 'PT Contoh', 1, 'Jakarta', 'ID', '2026-01-01 00:00:00');
+INSERT INTO insight.fact_sales_line (tenant, company_id, line_id, order_id, order_ref, order_date, state, partner_id, salesperson, product_id, qty, qty_invoiced, price_unit, discount_pct, subtotal, tax_amount, total, currency, write_date) VALUES
+    ('t1', 1, 10, 100, 'S00001', '2026-03-02 10:00:00', 'sale', 7, 'Ana', 1, 1, 0, 1000, 0, 1000, 110, 1110, 'IDR', '2026-03-02 10:00:00'),
+    ('t1', 1, 10, 100, 'S00001', '2026-03-02 10:00:00', 'sale', 7, 'Ana', 1, 2, 0, 1000, 0, 2000, 220, 2220, 'IDR', '2026-03-02 11:00:00'),
+    ('t1', 1, 11, 101, 'S00002', '2026-03-02 12:00:00', 'draft', 7, 'Ana', 1, 5, 0, 1000, 0, 5000, 550, 5550, 'IDR', '2026-03-02 12:00:00'),
+    ('t2', 1, 10, 100, 'S00001', '2026-03-02 10:00:00', 'sale', 3, 'Bo', 1, 9, 0, 10, 0, 90, 0, 90, 'IDR', '2026-03-02 10:00:00');
+INSERT INTO insight.fact_sales_line (tenant, company_id, line_id, order_id, order_ref, order_date, state, partner_id, salesperson, product_id, qty, qty_invoiced, price_unit, discount_pct, subtotal, tax_amount, total, currency, write_date, is_deleted) VALUES
+    ('t1', 1, 12, 102, 'S00003', '2026-03-02 13:00:00', 'sale', 7, 'Ana', 1, 1, 0, 400, 0, 400, 0, 400, 'IDR', '2026-03-02 13:00:00', 0),
+    ('t1', 1, 12, 102, 'S00003', '2026-03-02 13:00:00', 'sale', 7, 'Ana', 1, 1, 0, 400, 0, 400, 0, 400, 'IDR', '2026-03-03 09:00:00', 1);
+INSERT INTO insight.fact_invoice (tenant, company_id, move_id, name, move_type, state, payment_state, partner_id, invoice_date, invoice_date_due, amount_untaxed, amount_tax, amount_total, amount_residual, currency, write_date) VALUES
+    ('t1', 1, 50, 'INV/2026/0001', 'out_invoice', 'posted', 'not_paid', 7, '2026-01-01', '2026-01-15', 1000, 110, 1110, 1110, 'IDR', '2026-01-01 00:00:00'),
+    ('t1', 1, 51, 'INV/2026/0002', 'out_invoice', 'posted', 'paid', 7, '2026-01-01', '2026-01-15', 1000, 110, 1110, 0, 'IDR', '2026-01-01 00:00:00');
+INSERT INTO insight.dim_gl_account (tenant, account_id, code, name, account_type, internal_group, active, write_date) VALUES
+    ('t1', 400, '400000', 'Sales', 'income', 'income', 1, '2026-01-01 00:00:00'),
+    ('t1', 600, '600000', 'Hosting cost', 'expense_direct_cost', 'expense', 1, '2026-01-01 00:00:00'),
+    ('t1', 120, '120000', 'Receivable', 'asset_receivable', 'asset', 1, '2026-01-01 00:00:00');
+INSERT INTO insight.fact_gl_line (tenant, company_id, line_id, move_id, move_name, move_type, parent_state, journal_id, account_id, partner_id, date, debit, credit, balance, write_date) VALUES
+    ('t1', 1, 1, 50, 'INV/2026/0001', 'out_invoice', 'posted', 1, 400, 7, '2026-01-01', 0, 1000, -1000, '2026-01-01 00:00:00'),
+    ('t1', 1, 2, 50, 'INV/2026/0001', 'out_invoice', 'posted', 1, 120, 7, '2026-01-01', 1110, 0, 1110, '2026-01-01 00:00:00'),
+    ('t1', 1, 3, 60, 'BILL/2026/0001', 'in_invoice', 'posted', 2, 600, NULL, '2026-01-05', 300, 0, 300, '2026-01-05 00:00:00'),
+    ('t1', 1, 4, 61, 'BILL/2026/0002', 'in_invoice', 'draft', 2, 600, NULL, '2026-01-06', 999, 0, 999, '2026-01-06 00:00:00');

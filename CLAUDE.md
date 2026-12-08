@@ -16,14 +16,14 @@ arrive via SSO from Odoo (Athera admins from Athera ERP, client users from their
 | First setup | `make setup` |
 | Web dev server | `make dev` |
 | Lint (eslint+tsc, ruff) | `make lint` |
-| Tests (web image smoke, etl pytest) | `make test` |
+| Tests (web smoke, etl pytest, DDL+views on a throwaway ClickHouse) | `make test` |
 | Build images | `make build` |
 | Local stack (web, etl, clickhouse) | `make up` / `make down` |
 
 ## Folder map
 - `apps/web/` — Next.js dashboard (`src/app`), own Dockerfile/Makefile
 - `apps/etl/` — Python ETL (`src/etl`, `tests/`), own Dockerfile/Makefile
-- `infra/clickhouse/` — ClickHouse config (limits); DDL goes here
+- `infra/clickhouse/` — limits (`config.d`, `users.d`), DDL `init/NN-*.sql` (idempotent, `tenant` first key), `test/` fixture + view assertions
 - `docs/` — PROGRESS, DECISIONS, ARCHITECTURE
 
 ## Project-specific rules
