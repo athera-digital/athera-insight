@@ -1,29 +1,54 @@
-/* Tokens: dataviz reference palette (series pair validated in both modes, 2026-12-08). Charts read these. */
+/* Light clay + auto dark (DECISIONS 2026-12-08: insight = light clay, palette from the Athera logo).
+   Chart pair = brand violet + teal, validated with the dataviz script in both modes (2026-12-09). Charts read these. */
 :root {
   color-scheme: light;
-  --page: #f9f9f9;
+  --page: #eef0fa;
   --surface-1: #ffffff;
-  --text-primary: #191919;
-  --text-secondary: #666666;
-  --gridline: #e7e7e7;
-  --baseline: #c2c2c2;
-  --border: rgba(11, 11, 11, 0.1);
-  --series-1: #257de0;
-  --series-2: #f47230;
+  --text-primary: #14163a;
+  --text-secondary: #5c6080;
+  --gridline: #e3e4f2;
+  --baseline: #c3c5dc;
+  --border: rgb(40 30 110 / 0.1);
+  --series-1: #6a3df0;
+  --series-2: #0a9b8a;
+  --brand-gradient: linear-gradient(100deg, #f327c5, #894ffe 35%, #4588fe 65%, #22dcfd 85%, #19f5d6);
+  --hover: rgb(106 61 240 / 0.07);
+  --selected: #ece6ff;
+  --clay-bg: linear-gradient(150deg, #ffffff 0%, #f7f7fd 60%, #f1f1fb 100%);
+  --clay-inset-bg: #f2f2fa;
+  --shadow:
+    0 18px 36px -20px rgb(40 30 110 / 0.28),
+    0 6px 14px -8px rgb(40 30 110 / 0.12),
+    inset 0 1.5px 1px rgb(255 255 255 / 0.9),
+    inset -4px -6px 14px rgb(106 61 240 / 0.05);
+  --inset-shadow: inset 2px 3px 6px rgb(40 30 110 / 0.1), inset -2px -2px 4px rgb(255 255 255 / 0.9);
+  --glow-1: rgb(137 79 254 / 0.1);
+  --glow-2: rgb(34 220 253 / 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #0b0b0b;
-    --surface-1: #191919;
-    --text-primary: #efefef;
-    --text-secondary: #9c9c9c;
-    --gridline: #303030;
-    --baseline: #474747;
-    --border: rgba(255, 255, 255, 0.1);
-    --series-1: #338ced;
-    --series-2: #e76624;
+    --page: #070818;
+    --surface-1: #11143a;
+    --text-primary: #eceefe;
+    --text-secondary: #9aa0c8;
+    --gridline: #22265a;
+    --baseline: #3a3f7a;
+    --border: rgb(255 255 255 / 0.08);
+    --series-1: #9670fb;
+    --series-2: #14b39c;
+    --hover: rgb(166 133 255 / 0.1);
+    --selected: #1f1850;
+    --clay-bg: linear-gradient(150deg, #191c4b 0%, #11143a 55%, #0d0f30 100%);
+    --clay-inset-bg: #090a24;
+    --shadow:
+      0 18px 36px -18px rgb(1 2 12 / 0.85),
+      inset 0 1.5px 1px rgb(255 255 255 / 0.08),
+      inset -6px -10px 22px rgb(3 4 20 / 0.5);
+    --inset-shadow: inset 3px 4px 10px rgb(0 0 0 / 0.6), inset -2px -2px 6px rgb(255 255 255 / 0.04);
+    --glow-1: rgb(137 79 254 / 0.14);
+    --glow-2: rgb(34 220 253 / 0.05);
   }
 }
 
@@ -36,7 +61,11 @@
 body {
   min-height: 100vh;
   color: var(--text-primary);
-  background: var(--page);
+  background:
+    radial-gradient(50rem 32rem at 90% -10%, var(--glow-1), transparent 60%),
+    radial-gradient(40rem 28rem at -10% 40%, var(--glow-2), transparent 60%),
+    var(--page);
+  background-attachment: fixed;
   font-family: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
   line-height: 1.5;
@@ -66,13 +95,42 @@ h2 {
 }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 24px;
-  padding: 12px 24px;
-  background: var(--surface-1);
+  padding: 10px 24px;
+  background: color-mix(in srgb, var(--surface-1) 80%, transparent);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.brand img:first-child {
+  height: 32px;
+  width: auto;
+}
+
+.brand img + img {
+  height: 12px;
+  width: auto;
+}
+
+.text-brand {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .topbar nav {
@@ -82,20 +140,22 @@ h2 {
 }
 
 .topbar nav a {
-  padding: 6px 10px;
-  border-radius: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
   text-decoration: none;
   color: var(--text-secondary);
+  transition: background-color 0.2s;
 }
 
 .topbar nav a:hover {
-  background: var(--page);
+  background: var(--hover);
 }
 
 .topbar nav a[aria-current="page"] {
   color: var(--text-primary);
   font-weight: 600;
-  background: var(--page);
+  background: var(--selected);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.4);
 }
 
 main {
@@ -131,14 +191,31 @@ select,
 button {
   font: inherit;
   color: var(--text-primary);
-  background: var(--surface-1);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 10px;
+  border-radius: 12px;
+  padding: 6px 12px;
+}
+
+select {
+  background-color: var(--clay-inset-bg);
+  box-shadow: var(--inset-shadow);
 }
 
 button {
   cursor: pointer;
+  background: var(--clay-bg);
+  box-shadow: 0 6px 12px -8px rgb(40 30 110 / 0.3), inset 0 1px 1px rgb(255 255 255 / 0.5);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s;
+}
+
+button:hover {
+  color: var(--series-1);
+  transform: translateY(-1px);
+}
+
+:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
 }
 
 .card {
@@ -146,10 +223,11 @@ button {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  padding: 16px;
-  background: var(--surface-1);
+  padding: 20px;
+  background: var(--clay-bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 24px;
+  box-shadow: var(--shadow);
 }
 
 .tiles {
@@ -165,6 +243,8 @@ button {
 .tile-value {
   font-size: 28px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 .grid2 {
@@ -206,4 +286,21 @@ th {
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.login-mark {
+  display: block;
+  height: 56px;
+  width: auto;
+  margin: 0 auto 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+  button:hover {
+    transform: none;
+  }
 }
