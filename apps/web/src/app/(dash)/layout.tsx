@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { Nav } from "@/components/Nav";
 import { query } from "@/lib/clickhouse";
@@ -17,7 +18,13 @@ export default function DashLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <header className="topbar">
-        <strong>Athera Insight</strong>
+        <Link href="/sales" className="brand">
+          {/* eslint-disable-next-line @next/next/no-img-element -- static WebP already sized */}
+          <img src="/brand/athera-mark-192.webp" alt="" width={192} height={116} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/athera-wordmark-480.webp" alt="ATHERA" width={480} height={52} />
+          <span className="muted">Insight</span>
+        </Link>
         <Nav />
         <Suspense fallback={null}>
           <Freshness />

@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Athera Insight",
+  title: "ATHERA Insight",
   description: "Dashboard analitik Athera",
 };
 
