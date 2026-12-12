@@ -8,7 +8,7 @@ from datetime import timedelta
 from typing import Any, Protocol
 
 from etl.cursor import Cursor, advance, cursor_after, start_cursor
-from etl.jobs import Job
+from etl.jobs import Job, Reconcile
 
 log = logging.getLogger(__name__)
 
@@ -20,6 +20,8 @@ class SourceTableMissing(Exception):
 class Source(Protocol):
     def fetch(self, sql: str, cursor: Cursor, limit: int) -> list[dict[str, Any]]: ...
 
+    def ids(self, sql: str) -> set[int]: ...
+
 
 class Mart(Protocol):
     def insert(self, table: str, columns: Sequence[str], rows: list[list[Any]]) -> None: ...
@@ -29,6 +31,10 @@ class Mart(Protocol):
     def set_watermark(self, tenant: str, job: str, cursor: Cursor) -> None: ...
 
     def record_run(self, tenant: str, job: str, status: str, rows: int, duration_ms: int, error: str) -> None: ...
+
+    def live_ids(self, tenant: str, table: str, key: str) -> set[int]: ...
+
+    def tombstone(self, tenant: str, table: str, key: str, ids: Sequence[int]) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -94,4 +100,35 @@ def run_tenant(
         else:
             log.info("tenant=%s job=%s rows=%d pages=%d ms=%d", tenant, job.name, result.rows, result.pages, ms)
         results.append(result)
+    return results
+
+
+def reconcile_tenant(tenant: str, reconciles: Sequence[Reconcile], source: Source, mart: Mart) -> list[JobResult]:
+    """Delete pass after the loads: mart rows whose id is gone from the source get a tombstone. An empty source
+    table next to a non-empty mart is skipped (wrong or restored database), never a mass delete."""
+    results = []
+    for rc in reconciles:
+        started = time.monotonic()
+        status, rows, error = "ok", 0, ""
+        try:
+            live = mart.live_ids(tenant, rc.table, rc.key)
+            present = source.ids(rc.sql)
+            if live and not present:
+                status, error = "skipped", f"source has no rows but the mart has {len(live)}; not deleting"
+            else:
+                gone = sorted(live - present)
+                mart.tombstone(tenant, rc.table, rc.key, gone)
+                rows = len(gone)
+        except SourceTableMissing as exc:
+            status, error = "skipped", str(exc)[:1000]
+        except Exception as exc:
+            log.exception("tenant=%s job=%s failed", tenant, rc.name)
+            status, error = "error", f"{type(exc).__name__}: {exc}"[:1000]
+        ms = int((time.monotonic() - started) * 1000)
+        mart.record_run(tenant, rc.name, status, rows, ms, error)
+        if status == "ok":
+            log.info("tenant=%s job=%s deleted=%d ms=%d", tenant, rc.name, rows, ms)
+        elif status == "skipped":
+            log.info("tenant=%s job=%s skipped: %s", tenant, rc.name, error)
+        results.append(JobResult(rc.name, rows, 0, "" if status == "skipped" else error))
     return results

@@ -2,6 +2,7 @@
 
 ## Current
 **Done:**
+- 2026-12-12 ETL delete reconcile pass (branch `feat/etl-delete-reconcile`): after the loads, per table the source ids (same filter as the load job) are compared with the mart's live ids; missing ones are re-inserted with `is_deleted = 1`, `write_date + 1 µs` (wins under FINAL), chunks of 1000; logged as `<entity>_deletes` in `etl_job_run`; empty source next to a non-empty mart → `skipped` (no mass delete). Checks: `make lint test` (20 passed); e2e throwaway Odoo 20 (sale_management+account demo) + ClickHouse 26.8: baseline 0 deletes; after deleting SO 1+4, one line of SO 2, invoice 10 in PG → sales_lines 8, invoices 1, gl_lines 4 tombstoned, FINAL = PG (36/33/155), revenue 17670.5 → 15430.5 (= −2240 of SO 4); second run 0 deletes, rc 0.
 - 2026-12-09 Tenant `bct` (client PT BCT, `bct_prod` on odoo-shared) onboarded by the owner. E2E (2026-12-09): ETL after restart: tenant bct companies 1, partners 28, products 20, sales_lines 606, invoices 335, gl_lines 2,347 (= seed), 0 ERROR/Traceback; `bct_prod` athera_insight 20.0.1.0.0, tenant bct, admin in group, menu *Insight*; SSO token from `bct_prod` → `POST https://insight.athera-digital.com/sso` → 303 `/sales`; dashboards: sales 90 d Rp 2.760.025.000 / 70 orders, open AR Rp 725.901.150 / 19 invoices (= seed), P&L 2026 revenue Rp 10.325.205.000, expense Rp 8.632.787.917; replay → `/login?error=sso`.
 - 2026-12-09 Claymorphism + new logo (branch `feat/clay-revamp`): `globals.css` light clay + auto dark (clay cards, inset selects, pill nav, glow background, motion off under reduced-motion), chart tokens = brand violet + teal (dataviz validator: all PASS light on #fff, dark on #11143a); header/login show the Athera mark/wordmark, title "ATHERA Insight"; favicon/icon/apple-icon + `public/brand/` (Dockerfile copies `public/`). Checks: `make lint test` (10 passed, `/ 200`); new image on a throwaway ClickHouse with synthetic `demo` data + minted session: `/login`, `/icon.png`, `/apple-icon.png`, `/favicon.ico`, `/brand/*.webp` 200, `/sales` 200 with wordmark; Playwright light/dark of `/sales` `/receivables` `/pnl` `/login`, 0 console errors.
 - 2026-12-08 `v0.1.2` deployed (Deploy run 47987734967, owner approved): web+etl on `v0.1.2`, web healthy, `curl -sI https://insight.athera-digital.com` → 307, ETL 0 errors (demo sales_lines 67), no `Date.now` errors in web log.
@@ -21,7 +22,7 @@
 **Next:**
 0. ~~SSO~~ ✅ 2026-12-08 from Athera ERP and demo Odoo (owner).
 1. Repo standard: ~~`main` protection~~ ✅, ~~environments~~ ✅ 2026-12-08; secrets `VPS_*` (owner runs the helper script), variable `APP=insight`.
-2. ETL follow-ups: delete reconcile pass (`is_deleted = 1` for ids gone from the source) — check: pytest + e2e delete in local Odoo.
+2. ~~ETL delete reconcile pass~~ ✅ 2026-12-12 (PR open) — next: release `v0.1.4` (tag → deploy, owner approves).
 3. VPS: ClickHouse platform service (athera-infra), read-only Postgres roles for `athera_erp` + `demo_prod`, `make app-new APP=insight`, compose with web+etl, app.env (`INSIGHT_SESSION_SECRET`, `INSIGHT_SSO_KEY_ATHERA/DEMO`, ETL DSNs), deploy `v0.1.0`; athera-odoo `v0.2.0` with `athera_insight` installed + configured in `athera_erp` (tenant `athera`) and `demo_prod` (tenant `demo`) — check: `curl -sI https://insight.athera-digital.com` 200 and SSO from both Odoo DBs.
 
 **Blockers / questions:**

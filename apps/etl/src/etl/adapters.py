@@ -11,6 +11,8 @@ from psycopg.rows import dict_row
 from etl.cursor import Cursor, to_utc
 from etl.runner import SourceTableMissing
 
+_TOMBSTONE_CHUNK = 1000
+
 
 class PgSource:
     """One connection per page: read-only transaction, UTC session, statement timeout."""
@@ -33,6 +35,15 @@ class PgSource:
         ) as conn:
             try:
                 return conn.execute(sql, params).fetchall()
+            except psycopg.errors.UndefinedTable as exc:
+                raise SourceTableMissing(str(exc).splitlines()[0]) from exc
+
+    def ids(self, sql: str) -> set[int]:
+        with psycopg.connect(
+            self._dsn, autocommit=True, options=self._options, application_name="athera-insight-etl", connect_timeout=10
+        ) as conn:
+            try:
+                return {int(r[0]) for r in conn.execute(sql)}
             except psycopg.errors.UndefinedTable as exc:
                 raise SourceTableMissing(str(exc).splitlines()[0]) from exc
 
@@ -72,3 +83,20 @@ class ClickHouseMart:
             [[tenant, name, kind, datetime.now(UTC)]],
             column_names=["tenant", "name", "kind", "updated_at"],
         )
+
+    def live_ids(self, tenant: str, table: str, key: str) -> set[int]:
+        rows = self._client.query(
+            f"SELECT {key} FROM {table} FINAL WHERE tenant = {{t:String}} AND is_deleted = 0",
+            parameters={"t": tenant},
+        ).result_rows
+        return {int(r[0]) for r in rows}
+
+    def tombstone(self, tenant: str, table: str, key: str, ids: Sequence[int]) -> None:
+        """Re-insert the newest version with is_deleted = 1 and write_date + 1 µs, so it wins under FINAL."""
+        for i in range(0, len(ids), _TOMBSTONE_CHUNK):
+            self._client.command(
+                f"INSERT INTO {table} SELECT * REPLACE (1 AS is_deleted, "
+                f"write_date + toIntervalMicrosecond(1) AS write_date, now() AS _loaded_at) "
+                f"FROM {table} FINAL WHERE tenant = {{t:String}} AND {key} IN {{ids:Array(UInt64)}}",
+                parameters={"t": tenant, "ids": list(ids[i : i + _TOMBSTONE_CHUNK])},
+            )

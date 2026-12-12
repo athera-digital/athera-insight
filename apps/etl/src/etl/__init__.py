@@ -8,8 +8,8 @@ import clickhouse_connect
 
 from etl import config, schema
 from etl.adapters import ClickHouseMart, PgSource
-from etl.jobs import ODOO_JOBS
-from etl.runner import run_tenant
+from etl.jobs import ODOO_JOBS, ODOO_RECONCILES
+from etl.runner import reconcile_tenant, run_tenant
 
 log = logging.getLogger("etl")
 
@@ -23,6 +23,7 @@ def run_once(settings: config.Settings, mart: ClickHouseMart) -> int:
         results = run_tenant(
             tenant.slug, ODOO_JOBS, source, mart, settings.overlap, settings.batch_size, settings.max_pages
         )
+        results += reconcile_tenant(tenant.slug, ODOO_RECONCILES, source, mart)
         failed += sum(1 for r in results if r.error)
     return failed
 
