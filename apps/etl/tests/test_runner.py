@@ -1,8 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
 from etl.cursor import EPOCH, Cursor, advance, start_cursor
-from etl.jobs import Job
-from etl.runner import SourceTableMissing, run_job, run_tenant
+from etl.jobs import Job, Reconcile
+from etl.runner import SourceTableMissing, reconcile_tenant, run_job, run_tenant
 
 T0 = datetime(2026, 12, 1, tzinfo=UTC)
 
@@ -98,3 +98,53 @@ def test_missing_source_table_is_skipped_not_failed():
     assert results[0].error == 'relation "sale_order_line" does not exist'
     assert [(j, s) for _, j, s, _, _ in mart.runs] == [("j", "skipped")]
     assert mart.watermarks == {}
+
+
+class ReconcileMart(FakeMart):
+    def __init__(self, live):
+        super().__init__()
+        self.live, self.tombstoned = live, []
+
+    def live_ids(self, tenant, table, key):
+        return set(self.live)
+
+    def tombstone(self, tenant, table, key, ids):
+        self.tombstoned.append((tenant, table, key, list(ids)))
+
+
+class IdSource:
+    def __init__(self, ids):
+        self._ids = ids
+
+    def ids(self, sql):
+        if isinstance(self._ids, Exception):
+            raise self._ids
+        return set(self._ids)
+
+
+RC = Reconcile("t_deletes", "SELECT id FROM t", "t", "t_id")
+
+
+def test_reconcile_tombstones_ids_gone_from_source():
+    mart = ReconcileMart({1, 2, 3, 4})
+    results = reconcile_tenant("acme", [RC], IdSource({1, 3, 5}), mart)
+    assert mart.tombstoned == [("acme", "t", "t_id", [2, 4])]
+    assert (results[0].rows, results[0].error) == (2, "")
+    assert mart.runs == [("acme", "t_deletes", "ok", 2, "")]
+
+
+def test_reconcile_never_mass_deletes_from_an_empty_source():
+    mart = ReconcileMart({1, 2})
+    results = reconcile_tenant("acme", [RC], IdSource(set()), mart)
+    assert mart.tombstoned == []
+    assert results[0].error == ""
+    assert mart.runs[0][2] == "skipped"
+
+
+def test_reconcile_missing_table_skipped_and_error_recorded():
+    mart = ReconcileMart({1})
+    reconcile_tenant("acme", [RC], IdSource(SourceTableMissing("no table")), mart)
+    results = reconcile_tenant("acme", [RC], IdSource(RuntimeError("boom")), mart)
+    assert [r[2] for r in mart.runs] == ["skipped", "error"]
+    assert results[0].error == "RuntimeError: boom"
+    assert mart.tombstoned == []
