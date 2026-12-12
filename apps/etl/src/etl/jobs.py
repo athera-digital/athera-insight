@@ -322,3 +322,40 @@ ODOO_JOBS = (
     Job("gl_lines", SQL_GL_LINES, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
     Job("gl_lines_by_move", SQL_GL_LINES_BY_MOVE, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
 )
+
+
+# --- delete reconcile -----------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Reconcile:
+    """Ids still in the source (`sql` returns one `id` column, same filter as the load job); mart rows whose `key`
+    is not among them get a tombstone (is_deleted = 1)."""
+
+    name: str
+    sql: str
+    table: str
+    key: str
+
+
+ODOO_RECONCILES = (
+    Reconcile("companies_deletes", "SELECT id FROM res_company", "dim_company", "company_id"),
+    Reconcile("partners_deletes", "SELECT id FROM res_partner", "dim_partner", "partner_id"),
+    Reconcile(
+        "products_deletes",
+        "SELECT p.id FROM product_product p JOIN product_template t ON t.id = p.product_tmpl_id",
+        "dim_product",
+        "product_id",
+    ),
+    Reconcile("gl_accounts_deletes", "SELECT id FROM account_account", "dim_gl_account", "account_id"),
+    Reconcile("sales_lines_deletes", "SELECT id FROM sale_order_line", "fact_sales_line", "line_id"),
+    Reconcile(
+        "invoices_deletes",
+        "SELECT id FROM account_move WHERE move_type IN ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')",
+        "fact_invoice",
+        "move_id",
+    ),
+    Reconcile(
+        "gl_lines_deletes", "SELECT id FROM account_move_line WHERE account_id IS NOT NULL", "fact_gl_line", "line_id"
+    ),
+)
