@@ -2,6 +2,7 @@
 
 ## Current
 **Done:**
+- 2026-12-12 `v0.1.4` deployed (PR #27 + #25 merged, Deploy run 49000812477, production approved on owner's request in chat; first attempt failed with SSH `Connection timed out` from the runner, re-run passed): web+etl on `v0.1.4` (web healthy, 0 restarts), `curl -4` `/login` 200, `/` 307; ETL first pass: all 21 `*_deletes` jobs (athera, demo, bct) ok with deleted=0, no ERROR/Traceback.
 - 2026-12-12 ETL delete reconcile pass (PR #27): after the loads, per table the source ids (same filter as the load job) are compared with the mart's live ids; missing ones are re-inserted with `is_deleted = 1`, `write_date + 1 µs` (wins under FINAL), chunks of 1000; logged as `<entity>_deletes` in `etl_job_run`; empty source next to a non-empty mart → `skipped` (no mass delete). Checks: `make lint test` (20 passed); e2e throwaway Odoo 20 (sale_management+account demo) + ClickHouse 26.8: baseline 0 deletes; after deleting SO 1+4, one line of SO 2, invoice 10 in PG → sales_lines 8, invoices 1, gl_lines 4 tombstoned, FINAL = PG (36/33/155), revenue 17670.5 → 15430.5 (= −2240 of SO 4); second run 0 deletes, rc 0.
 - 2026-12-09 Tenant `bct` (client PT BCT, `bct_prod` on odoo-shared) onboarded by the owner. E2E (2026-12-09): ETL after restart: tenant bct companies 1, partners 28, products 20, sales_lines 606, invoices 335, gl_lines 2,347 (= seed), 0 ERROR/Traceback; `bct_prod` athera_insight 20.0.1.0.0, tenant bct, admin in group, menu *Insight*; SSO token from `bct_prod` → `POST https://insight.athera-digital.com/sso` → 303 `/sales`; dashboards: sales 90 d Rp 2.760.025.000 / 70 orders, open AR Rp 725.901.150 / 19 invoices (= seed), P&L 2026 revenue Rp 10.325.205.000, expense Rp 8.632.787.917; replay → `/login?error=sso`.
 - 2026-12-09 `v0.1.3` deployed (PR #24 merged, Deploy run 48195535011, production approved on owner's request in chat): web+etl on `v0.1.3`, web healthy, ETL loads `demo` with 0 errors; live `curl -4` `/login`, `/icon.png`, `/apple-icon.png`, `/favicon.ico`, `/brand/*.webp` → 200, title "ATHERA Insight", `/` → 307 `/sales`.
@@ -23,7 +24,7 @@
 **Next:**
 0. ~~SSO~~ ✅ 2026-12-08 from Athera ERP and demo Odoo (owner).
 1. Repo standard: ~~`main` protection~~ ✅, ~~environments~~ ✅ 2026-12-08; secrets `VPS_*` (owner runs the helper script), variable `APP=insight`.
-2. ~~ETL delete reconcile pass~~ ✅ 2026-12-12 (PR open) — next: release `v0.1.4` (tag → deploy, owner approves).
+2. ~~ETL delete reconcile pass~~ ✅ 2026-12-12, live in `v0.1.4`.
 3. VPS: ClickHouse platform service (athera-infra), read-only Postgres roles for `athera_erp` + `demo_prod`, `make app-new APP=insight`, compose with web+etl, app.env (`INSIGHT_SESSION_SECRET`, `INSIGHT_SSO_KEY_ATHERA/DEMO`, ETL DSNs), deploy `v0.1.0`; athera-odoo `v0.2.0` with `athera_insight` installed + configured in `athera_erp` (tenant `athera`) and `demo_prod` (tenant `demo`) — check: `curl -sI https://insight.athera-digital.com` 200 and SSO from both Odoo DBs.
 
 **Blockers / questions:**
