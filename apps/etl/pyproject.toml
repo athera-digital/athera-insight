@@ -5,7 +5,7 @@ description = "Athera Insight ETL: loads tenant sources (Odoo and other database
 requires-python = ">=3.12"
 dependencies = [
     "clickhouse-connect==1.14.0",
-    "psycopg[binary]==3.3.9",
+    "psycopg[binary]==3.3.10",
 ]
 
 [project.scripts]
