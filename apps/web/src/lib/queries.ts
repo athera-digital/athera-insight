@@ -4,6 +4,7 @@
 
 const CIDS = "(empty({cids:Array(UInt32)}) OR has({cids:Array(UInt32)}, company_id))";
 const COMPANY = `({company:UInt32} = 0 OR company_id = {company:UInt32}) AND ${CIDS}`;
+const SLOW = "quantity > 0 AND (last_out IS NULL OR last_out < now() - INTERVAL 90 DAY)";
 const SALES_SCOPE = `tenant = {tenant:String} AND ${COMPANY} AND day BETWEEN {from:Date} AND {to:Date}`;
 
 export const QUERIES = {
@@ -83,6 +84,41 @@ export const QUERIES = {
     SELECT kind, tax_name, sum(amount) AS amount FROM insight.v_tax_monthly
     WHERE tenant = {tenant:String} AND ${COMPANY} AND month BETWEEN toStartOfMonth({from:Date}) AND {to:Date}
     GROUP BY kind, tax_name ORDER BY kind, tax_name LIMIT 1000`,
+
+  // Point of Sale (v_pos_hourly, v_pos_payment_daily): paid and posted orders, local (Jakarta) day and hour.
+  posSummary: `
+    SELECT sum(revenue) AS revenue, sum(total) AS total, sum(orders) AS orders FROM insight.v_pos_hourly
+    WHERE ${SALES_SCOPE}`,
+
+  posByDay: `
+    SELECT day, sum(revenue) AS revenue FROM insight.v_pos_hourly
+    WHERE ${SALES_SCOPE} GROUP BY day ORDER BY day LIMIT 10000`,
+
+  posByHour: `
+    SELECT hour, sum(revenue) AS revenue, sum(orders) AS orders FROM insight.v_pos_hourly
+    WHERE ${SALES_SCOPE} GROUP BY hour ORDER BY hour LIMIT 24`,
+
+  posByMethod: `
+    SELECT method_name, sum(amount) AS amount, sum(payments) AS payments FROM insight.v_pos_payment_daily
+    WHERE ${SALES_SCOPE} GROUP BY method_name ORDER BY amount DESC LIMIT 100`,
+
+  // Stock on hand (v_stock_on_hand): owned stock now, slow = no outgoing move in the last 90 days. Output aliases
+  // differ from the view's columns: ClickHouse resolves an alias before a column, also in WHERE.
+  stockSummary: `
+    SELECT sum(value) AS stock_value, countIf(quantity > 0) AS products,
+           countIf(${SLOW}) AS slow_products, sumIf(value, ${SLOW}) AS slow_value
+    FROM insight.v_stock_on_hand WHERE tenant = {tenant:String} AND ${COMPANY}`,
+
+  stockByCategory: `
+    SELECT category, sum(value) AS value FROM insight.v_stock_on_hand
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND quantity > 0
+    GROUP BY category ORDER BY value DESC LIMIT 1000`,
+
+  stockSlow: `
+    SELECT default_code, product_name, category, sum(quantity) AS qty, sum(value) AS stock_value,
+           toDate(max(last_out)) AS last_out_day
+    FROM insight.v_stock_on_hand WHERE tenant = {tenant:String} AND ${COMPANY} AND ${SLOW}
+    GROUP BY default_code, product_name, category ORDER BY stock_value DESC LIMIT 200`,
 } as const;
 
 export type QueryName = keyof typeof QUERIES;

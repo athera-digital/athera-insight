@@ -39,3 +39,30 @@ INSERT INTO insight.fact_gl_line (tenant, company_id, line_id, move_id, move_nam
     ('t1', 1, 25, 60, 'BILL/2026/0001', '', 'in_invoice', 'posted', 2, 210, NULL, '2026-01-05', 33, 0, 33, 2, '2026-01-05 00:00:00'),
     ('t1', 1, 26, 80, 'MISC/2026/0001', 'PPh Final UMKM 2026-01', 'entry', 'posted', 4, 600, NULL, '2026-01-31', 5, 0, 5, NULL, '2026-01-31 00:00:00'),
     ('t1', 1, 27, 80, 'MISC/2026/0001', 'PPh Final UMKM 2026-01', 'entry', 'posted', 4, 210, NULL, '2026-01-31', 0, 5, -5, NULL, '2026-01-31 00:00:00');
+-- Operation (04-operation.sql): POS order 1 paid at 10:15 (old line version replaced), order 2 draft, refund order 3
+-- posted at 19:05; QRIS + cash with change; stock: product 30 in two locations, 31 owned by a 3PL customer, 32 never
+-- sold.
+INSERT INTO insight.dim_product (tenant, product_id, template_id, default_code, name, category, product_type, active, write_date) VALUES
+    ('t1', 30, 30, 'KOPI', 'Kopi susu', 'Minuman', 'consu', 1, '2026-01-01 00:00:00'),
+    ('t1', 32, 32, 'GULA', 'Gula aren', 'Bahan', 'consu', 1, '2026-01-01 00:00:00');
+INSERT INTO insight.fact_pos_line (tenant, company_id, line_id, order_id, order_ref, order_date, state, product_id, qty, subtotal, total, total_cost, write_date) VALUES
+    ('t1', 1, 1, 1, 'Kedai/0001', '2026-03-01 10:15:00', 'draft', 30, 1, 1, 1, 0, '2026-03-01 03:15:00'),
+    ('t1', 1, 1, 1, 'Kedai/0001', '2026-03-01 10:15:00', 'paid', 30, 4, 100, 111, 40, '2026-03-01 03:16:00'),
+    ('t1', 1, 2, 1, 'Kedai/0001', '2026-03-01 10:15:00', 'paid', 32, 1, 50, 55.5, 20, '2026-03-01 03:16:00'),
+    ('t1', 1, 3, 2, 'Kedai/0002', '2026-03-01 11:00:00', 'draft', 30, 9, 999, 999, 0, '2026-03-01 04:00:00'),
+    ('t1', 1, 4, 3, 'Kedai/0003', '2026-03-01 19:05:00', 'done', 30, -1, -20, -22.2, -10, '2026-03-01 12:05:00');
+INSERT INTO insight.fact_pos_payment (tenant, company_id, payment_id, order_id, payment_date, state, method_id, method_name, method_type, amount, write_date) VALUES
+    ('t1', 1, 1, 1, '2026-03-01 10:15:00', 'paid', 2, 'QRIS (statis)', 'bank', 100, '2026-03-01 03:16:00'),
+    ('t1', 1, 2, 1, '2026-03-01 10:15:00', 'paid', 1, 'Tunai', 'cash', 70, '2026-03-01 03:16:00'),
+    ('t1', 1, 3, 1, '2026-03-01 10:15:00', 'paid', 1, 'Tunai', 'cash', -3.5, '2026-03-01 03:16:00'),
+    ('t1', 1, 4, 2, '2026-03-01 11:00:00', 'draft', 1, 'Tunai', 'cash', 999, '2026-03-01 04:00:00');
+INSERT INTO insight.fact_stock_quant (tenant, company_id, quant_id, product_id, location_id, owned, quantity, unit_cost, write_date) VALUES
+    ('t1', 1, 1, 30, 5, 1, 10, 2.5, '2026-03-01 00:00:00'),
+    ('t1', 1, 2, 30, 6, 1, 5, 2.5, '2026-03-01 00:00:00'),
+    ('t1', 1, 3, 31, 5, 0, 100, 1, '2026-03-01 00:00:00'),
+    ('t1', 1, 4, 32, 5, 1, 4, 10, '2026-03-01 00:00:00');
+INSERT INTO insight.fact_stock_move (tenant, company_id, move_id, date, product_id, qty, from_usage, to_usage, write_date) VALUES
+    ('t1', 1, 1, '2026-02-01 09:00:00', 30, 1, 'internal', 'customer', '2026-02-01 00:00:00'),
+    ('t1', 1, 2, '2026-03-02 09:00:00', 30, 1, 'internal', 'customer', '2026-03-02 00:00:00'),
+    ('t1', 1, 3, '2026-03-05 09:00:00', 30, 1, 'internal', 'internal', '2026-03-05 00:00:00'),
+    ('t1', 1, 4, '2026-01-05 09:00:00', 32, 5, 'supplier', 'internal', '2026-01-05 00:00:00');

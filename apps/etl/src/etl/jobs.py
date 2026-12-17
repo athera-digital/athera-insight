@@ -266,6 +266,124 @@ def transform_tax(r: Row) -> list[Any]:
     ]
 
 
+# --- operation (Phase 4.4a): Point of Sale, stock -------------------------------------------------------------
+# Same two-cursor pattern as sales: paying or posting an order writes the header, not necessarily lines/payments.
+
+_POS_LINE_SELECT = """
+SELECT l.id, o.company_id, l.order_id, COALESCE(o.name, '') AS order_ref, o.date_order, o.state, l.product_id,
+       l.qty, l.price_subtotal, l.price_subtotal_incl, l.total_cost,
+       GREATEST(l.write_date, o.write_date) AS write_date,
+       {ts} AS _cursor_ts, l.id AS _cursor_id
+FROM pos_order_line l
+JOIN pos_order o ON o.id = l.order_id
+WHERE {where}
+"""
+SQL_POS_LINES = _POS_LINE_SELECT.format(ts="l.write_date", where=_keyset("l.write_date", "l.id"))
+SQL_POS_LINES_BY_ORDER = _POS_LINE_SELECT.format(ts="o.write_date", where=_keyset("o.write_date", "l.id"))
+
+
+def transform_pos_line(r: Row) -> list[Any]:
+    return [
+        int(r["company_id"]),
+        int(r["id"]),
+        int(r["order_id"]),
+        r["order_ref"],
+        to_utc(r["date_order"]),
+        str(r["state"] or ""),
+        int(r["product_id"]),
+        _dec(r["qty"], 3),
+        _dec(r["price_subtotal"], 2),
+        _dec(r["price_subtotal_incl"], 2),
+        _dec(r["total_cost"], 2),
+        to_utc(r["write_date"]),
+    ]
+
+
+_POS_PAYMENT_SELECT = f"""
+SELECT p.id, o.company_id, p.pos_order_id, p.payment_date, o.state, p.payment_method_id,
+       {_tr("m.name")} AS method_name, m.type AS method_type, p.amount,
+       GREATEST(p.write_date, o.write_date) AS write_date,
+       {{ts}} AS _cursor_ts, p.id AS _cursor_id
+FROM pos_payment p
+JOIN pos_order o ON o.id = p.pos_order_id
+JOIN pos_payment_method m ON m.id = p.payment_method_id
+WHERE {{where}}
+"""
+SQL_POS_PAYMENTS = _POS_PAYMENT_SELECT.format(ts="p.write_date", where=_keyset("p.write_date", "p.id"))
+SQL_POS_PAYMENTS_BY_ORDER = _POS_PAYMENT_SELECT.format(ts="o.write_date", where=_keyset("o.write_date", "p.id"))
+
+
+def transform_pos_payment(r: Row) -> list[Any]:
+    return [
+        int(r["company_id"]),
+        int(r["id"]),
+        int(r["pos_order_id"]),
+        to_utc(r["payment_date"]),
+        str(r["state"] or ""),
+        int(r["payment_method_id"]),
+        r["method_name"],
+        str(r["method_type"] or ""),
+        _dec(r["amount"], 2),
+        to_utc(r["write_date"]),
+    ]
+
+
+# standard_price is company-dependent (jsonb {"<company id>": cost}). A cost change writes the product, so the cursor
+# also follows the product's write_date. Valued locations as in Odoo: internal and transit.
+_QUANT_TS = "GREATEST(q.write_date, p.write_date)"
+_QUANT_FROM = """
+FROM stock_quant q
+JOIN stock_location loc ON loc.id = q.location_id
+JOIN product_product p ON p.id = q.product_id
+LEFT JOIN res_company c ON c.id = q.company_id
+WHERE q.company_id IS NOT NULL AND loc.usage IN ('internal', 'transit')
+"""
+SQL_STOCK_QUANTS = f"""
+SELECT q.id, q.company_id, q.product_id, q.location_id,
+       (q.owner_id IS NULL OR q.owner_id = c.partner_id) AS owned, q.quantity,
+       COALESCE((p.standard_price ->> q.company_id::text)::numeric, 0) AS unit_cost,
+       {_QUANT_TS} AS write_date, {_QUANT_TS} AS _cursor_ts, q.id AS _cursor_id
+{_QUANT_FROM}  AND {_keyset(_QUANT_TS, "q.id")}
+"""
+
+
+def transform_stock_quant(r: Row) -> list[Any]:
+    return [
+        int(r["company_id"]),
+        int(r["id"]),
+        int(r["product_id"]),
+        int(r["location_id"]),
+        1 if r["owned"] else 0,
+        _dec(r["quantity"], 3),
+        _dec(r["unit_cost"], 4),
+        to_utc(r["write_date"]),
+    ]
+
+
+SQL_STOCK_MOVES = f"""
+SELECT m.id, m.company_id, m.date, m.product_id, m.product_qty, src.usage AS from_usage, dst.usage AS to_usage,
+       m.write_date, m.write_date AS _cursor_ts, m.id AS _cursor_id
+FROM stock_move m
+JOIN stock_location src ON src.id = m.location_id
+JOIN stock_location dst ON dst.id = m.location_dest_id
+WHERE m.state = 'done'
+  AND {_keyset("m.write_date", "m.id")}
+"""
+
+
+def transform_stock_move(r: Row) -> list[Any]:
+    return [
+        int(r["company_id"]),
+        int(r["id"]),
+        to_utc(r["date"]),
+        int(r["product_id"]),
+        _dec(r["product_qty"], 3),
+        str(r["from_usage"] or ""),
+        str(r["to_usage"] or ""),
+        to_utc(r["write_date"]),
+    ]
+
+
 COMPANY_COLUMNS = ("company_id", "name", "currency", "write_date")
 PARTNER_COLUMNS = ("partner_id", "name", "is_company", "city", "country", "write_date")
 PRODUCT_COLUMNS = (
@@ -335,6 +453,43 @@ GL_LINE_COLUMNS = (
     "write_date",
 )
 TAX_COLUMNS = ("tax_id", "company_id", "name", "type_tax_use", "amount", "write_date")
+POS_LINE_COLUMNS = (
+    "company_id",
+    "line_id",
+    "order_id",
+    "order_ref",
+    "order_date",
+    "state",
+    "product_id",
+    "qty",
+    "subtotal",
+    "total",
+    "total_cost",
+    "write_date",
+)
+POS_PAYMENT_COLUMNS = (
+    "company_id",
+    "payment_id",
+    "order_id",
+    "payment_date",
+    "state",
+    "method_id",
+    "method_name",
+    "method_type",
+    "amount",
+    "write_date",
+)
+STOCK_QUANT_COLUMNS = (
+    "company_id",
+    "quant_id",
+    "product_id",
+    "location_id",
+    "owned",
+    "quantity",
+    "unit_cost",
+    "write_date",
+)
+STOCK_MOVE_COLUMNS = ("company_id", "move_id", "date", "product_id", "qty", "from_usage", "to_usage", "write_date")
 
 ODOO_JOBS = (
     Job("companies", SQL_COMPANIES, "dim_company", COMPANY_COLUMNS, transform_company),
@@ -349,6 +504,19 @@ ODOO_JOBS = (
     # tax_line_id (03-finance.sql); same write_date, so the reloaded row replaces the old one under FINAL.
     Job("gl_lines_v2", SQL_GL_LINES, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
     Job("gl_lines_by_move_v2", SQL_GL_LINES_BY_MOVE, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
+    # Skipped (not failed) where point_of_sale / stock is not installed.
+    Job("pos_lines", SQL_POS_LINES, "fact_pos_line", POS_LINE_COLUMNS, transform_pos_line),
+    Job("pos_lines_by_order", SQL_POS_LINES_BY_ORDER, "fact_pos_line", POS_LINE_COLUMNS, transform_pos_line),
+    Job("pos_payments", SQL_POS_PAYMENTS, "fact_pos_payment", POS_PAYMENT_COLUMNS, transform_pos_payment),
+    Job(
+        "pos_payments_by_order",
+        SQL_POS_PAYMENTS_BY_ORDER,
+        "fact_pos_payment",
+        POS_PAYMENT_COLUMNS,
+        transform_pos_payment,
+    ),
+    Job("stock_quants", SQL_STOCK_QUANTS, "fact_stock_quant", STOCK_QUANT_COLUMNS, transform_stock_quant),
+    Job("stock_moves", SQL_STOCK_MOVES, "fact_stock_move", STOCK_MOVE_COLUMNS, transform_stock_move),
 )
 
 
@@ -387,4 +555,13 @@ ODOO_RECONCILES = (
     Reconcile(
         "gl_lines_deletes", "SELECT id FROM account_move_line WHERE account_id IS NOT NULL", "fact_gl_line", "line_id"
     ),
+    Reconcile("pos_lines_deletes", "SELECT id FROM pos_order_line", "fact_pos_line", "line_id"),
+    Reconcile("pos_payments_deletes", "SELECT id FROM pos_payment", "fact_pos_payment", "payment_id"),
+    Reconcile(
+        "stock_quants_deletes",
+        "SELECT q.id" + _QUANT_FROM,
+        "fact_stock_quant",
+        "quant_id",
+    ),
+    Reconcile("stock_moves_deletes", "SELECT id FROM stock_move WHERE state = 'done'", "fact_stock_move", "move_id"),
 )
