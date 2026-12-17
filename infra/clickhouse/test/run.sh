@@ -27,4 +27,13 @@ check "tax: keluaran net of refund, masukan, pph final payable line only" "kelua
 masukan	PPN 11% (beli)	33
 pph_final	PPh Final UMKM	5" \
   "SELECT kind, tax_name, amount FROM insight.v_tax_monthly WHERE tenant = 't1' ORDER BY kind"
+check "pos: paid/posted only, newest line version, local hour, refund nets" "2026-03-01	10	150	166.5	1
+2026-03-01	19	-20	-22.2	1" \
+  "SELECT day, hour, revenue, total, orders FROM insight.v_pos_hourly WHERE tenant = 't1' ORDER BY hour"
+check "pos payments: per method, change nets cash, draft order excluded" "QRIS (statis)	bank	100	1
+Tunai	cash	66.5	1" \
+  "SELECT method_name, method_type, amount, payments FROM insight.v_pos_payment_daily WHERE tenant = 't1' ORDER BY method_name"
+check "stock: owned only, qty x cost, last outgoing move (internal transfers ignored)" "30	Kopi susu	15	37.5	2026-03-02 09:00:00
+32	Gula aren	4	40	\N" \
+  "SELECT product_id, product_name, quantity, value, last_out FROM insight.v_stock_on_hand WHERE tenant = 't1' ORDER BY product_id"
 echo "all checks passed"

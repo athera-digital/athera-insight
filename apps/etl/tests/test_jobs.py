@@ -4,7 +4,20 @@ from decimal import Decimal
 import pytest
 
 from etl import config
-from etl.jobs import ODOO_JOBS, internal_group, transform_gl_line, transform_sales_line
+from etl.jobs import (
+    ODOO_JOBS,
+    POS_LINE_COLUMNS,
+    POS_PAYMENT_COLUMNS,
+    STOCK_MOVE_COLUMNS,
+    STOCK_QUANT_COLUMNS,
+    internal_group,
+    transform_gl_line,
+    transform_pos_line,
+    transform_pos_payment,
+    transform_sales_line,
+    transform_stock_move,
+    transform_stock_quant,
+)
 
 
 def test_every_job_follows_the_sql_contract():
@@ -64,3 +77,38 @@ def test_config_tenants():
         config.load({"ETL_TENANTS": "demo"})
     with pytest.raises(ValueError, match="invalid tenant"):
         config.load({"ETL_TENANTS": "Bad-Slug"})
+
+
+def test_pos_transforms():
+    line = {
+        "company_id": 2, "id": 11, "order_id": 4, "order_ref": "Kedai/0001", "date_order": datetime(2026, 12, 1, 5),
+        "state": "paid", "product_id": 8, "qty": -1, "price_subtotal": "-25000", "price_subtotal_incl": "-27750",
+        "total_cost": "9000.004", "write_date": datetime(2026, 12, 1, 6),
+    }  # fmt: skip
+    out = transform_pos_line(line)
+    assert len(out) == len(POS_LINE_COLUMNS)
+    assert out[7] == Decimal("-1.000") and out[9] == Decimal("-27750.00") and out[10] == Decimal("9000.00")
+    pay = {
+        "company_id": 2, "id": 3, "pos_order_id": 4, "payment_date": datetime(2026, 12, 1, 5), "state": "done",
+        "payment_method_id": 6, "method_name": "QRIS (statis)", "method_type": "bank", "amount": "27750",
+        "write_date": datetime(2026, 12, 1, 6),
+    }  # fmt: skip
+    out = transform_pos_payment(pay)
+    assert len(out) == len(POS_PAYMENT_COLUMNS)
+    assert out[6:9] == ["QRIS (statis)", "bank", Decimal("27750.00")]
+
+
+def test_stock_transforms():
+    quant = {
+        "company_id": 3, "id": 9, "product_id": 8, "location_id": 5, "owned": False, "quantity": "12.5",
+        "unit_cost": "1500.12345", "write_date": datetime(2026, 12, 1),
+    }  # fmt: skip
+    out = transform_stock_quant(quant)
+    assert len(out) == len(STOCK_QUANT_COLUMNS)
+    assert out[4] == 0 and out[6] == Decimal("1500.1235")
+    move = {
+        "company_id": 3, "id": 10, "date": datetime(2026, 12, 1), "product_id": 8, "product_qty": 2,
+        "from_usage": "internal", "to_usage": "customer", "write_date": datetime(2026, 12, 1),
+    }  # fmt: skip
+    out = transform_stock_move(move)
+    assert len(out) == len(STOCK_MOVE_COLUMNS) and out[5:7] == ["internal", "customer"]

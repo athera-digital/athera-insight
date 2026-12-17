@@ -5,9 +5,10 @@ import { allowedPages, canOpen, homePage, validRoles } from "./roles.ts";
 const hrefs = (roles: Parameters<typeof allowedPages>[0]) => allowedPages(roles).map((p) => p.href);
 
 test("pages follow roles", () => {
-  assert.deepEqual(hrefs(["sales"]), ["/sales"]);
+  assert.deepEqual(hrefs(["sales"]), ["/sales", "/pos"]);
+  assert.deepEqual(hrefs(["inventory"]), ["/stock"]);
   assert.deepEqual(hrefs(["finance"]), ["/cash", "/receivables", "/pnl", "/tax"]);
-  const all = ["/sales", "/cash", "/receivables", "/pnl", "/tax"];
+  const all = ["/sales", "/pos", "/cash", "/receivables", "/pnl", "/tax", "/stock"];
   assert.deepEqual(hrefs(["admin"]), all);
   assert.deepEqual(hrefs(undefined), all);
   assert.deepEqual(hrefs([]), []);
@@ -17,6 +18,7 @@ test("pages follow roles", () => {
 
 test("home page is the first allowed page, else the no-access page", () => {
   assert.equal(homePage(["finance"]), "/cash");
+  assert.equal(homePage(["inventory"]), "/stock");
   assert.equal(homePage(["hr"]), "/tanpa-akses");
   assert.equal(homePage(undefined), "/sales");
 });
