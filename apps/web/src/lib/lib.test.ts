@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseFilters, rangeDates, today } from "./filters.ts";
 import { QUERIES } from "./queries.ts";
-import { fillDays, topN } from "./series.ts";
+import { fillDays, runningBalance, topN } from "./series.ts";
 
 test("every catalog query is scoped by the session tenant", () => {
   for (const [name, sql] of Object.entries(QUERIES)) {
@@ -45,4 +45,12 @@ test("topN folds the tail into Lainnya", () => {
   const rows: [string, number][] = [["a", 5], ["b", 4], ["c", 3], ["d", 2]];
   assert.deepEqual(topN(rows, 3), [["a", 5], ["b", 4], ["Lainnya", 5]]);
   assert.deepEqual(topN(rows, 4), rows);
+});
+
+test("runningBalance carries the balance over days", () => {
+  assert.deepEqual(runningBalance(100, [["2026-12-01", 5], ["2026-12-02", 0], ["2026-12-03", -20]]), [
+    ["2026-12-01", 105],
+    ["2026-12-02", 105],
+    ["2026-12-03", 85],
+  ]);
 });

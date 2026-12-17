@@ -135,8 +135,24 @@ h2 {
 
 .topbar nav {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
   flex: 1;
+}
+
+.topbar .nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.topbar .nav-group {
+  margin-left: 8px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
 }
 
 .topbar nav a {

@@ -4,7 +4,7 @@ import * as echarts from "echarts";
 import { useEffect, useRef } from "react";
 
 export type ChartSpec =
-  | { kind: "line"; points: [string, number][] } // one series over time (YYYY-MM-DD)
+  | { kind: "line"; points: [string, number][]; label?: string } // one series over time (YYYY-MM-DD); label in tooltip
   | { kind: "barH"; categories: string[]; values: number[] } // ranked bars, value at the tip
   | { kind: "columns"; categories: string[]; series: { name: string; values: number[] }[] };
 
@@ -53,11 +53,12 @@ function option(spec: ChartSpec, t: ReturnType<typeof tokens>): echarts.EChartsO
         // Value first, then the series name; numbers and dates only, so no untrusted text reaches the HTML.
         formatter: (p) => {
           const [ts, v] = (Array.isArray(p) ? p[0] : p).value as [string, number];
-          return `${longDate.format(new Date(`${ts}T00:00:00Z`))}<br/><b>Rp ${full.format(v)}</b> penjualan`;
+          return `${longDate.format(new Date(`${ts}T00:00:00Z`))}<br/><b>Rp ${full.format(v)}</b> ${spec.label ?? "penjualan"}`;
         },
       },
       xAxis: {
         type: "time",
+        minInterval: 24 * 3600 * 1000, // daily data: no sub-day ticks
         ...categoryAxis,
         axisLabel: { ...axisLabel, formatter: (v: number) => dayMonth.format(new Date(v)) },
       },
@@ -65,9 +66,9 @@ function option(spec: ChartSpec, t: ReturnType<typeof tokens>): echarts.EChartsO
       series: [
         {
           type: "line",
-          name: "Penjualan",
+          name: spec.label ?? "Penjualan",
           data: spec.points,
-          showSymbol: false,
+          showSymbol: spec.points.length < 2, // a single day has no line to draw
           symbolSize: 8,
           lineStyle: { width: 2, cap: "round", join: "round" },
           areaStyle: { opacity: 0.1 },

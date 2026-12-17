@@ -6,16 +6,17 @@ const hrefs = (roles: Parameters<typeof allowedPages>[0]) => allowedPages(roles)
 
 test("pages follow roles", () => {
   assert.deepEqual(hrefs(["sales"]), ["/sales"]);
-  assert.deepEqual(hrefs(["finance"]), ["/receivables", "/pnl"]);
-  assert.deepEqual(hrefs(["admin"]), ["/sales", "/receivables", "/pnl"]);
-  assert.deepEqual(hrefs(undefined), ["/sales", "/receivables", "/pnl"]);
+  assert.deepEqual(hrefs(["finance"]), ["/cash", "/receivables", "/pnl", "/tax"]);
+  const all = ["/sales", "/cash", "/receivables", "/pnl", "/tax"];
+  assert.deepEqual(hrefs(["admin"]), all);
+  assert.deepEqual(hrefs(undefined), all);
   assert.deepEqual(hrefs([]), []);
   assert.equal(canOpen(["sales"], "/pnl"), false);
   assert.equal(canOpen(["sales"], "/sales"), true);
 });
 
 test("home page is the first allowed page, else the no-access page", () => {
-  assert.equal(homePage(["finance"]), "/receivables");
+  assert.equal(homePage(["finance"]), "/cash");
   assert.equal(homePage(["hr"]), "/tanpa-akses");
   assert.equal(homePage(undefined), "/sales");
 });

@@ -55,6 +55,34 @@ export const QUERIES = {
     WHERE tenant = {tenant:String} AND ${COMPANY} AND month BETWEEN toStartOfMonth({from:Date}) AND {to:Date}
     GROUP BY internal_group, account_code, account_name
     ORDER BY internal_group DESC, account_code LIMIT 2000`,
+
+  // Cash and bank (v_cash_daily): opening = before {from}, closing = up to {to}.
+  cashSummary: `
+    SELECT sumIf(net, day < {from:Date}) AS opening, sumIf(inflow, day >= {from:Date}) AS inflow,
+           sumIf(outflow, day >= {from:Date}) AS outflow, sum(net) AS closing
+    FROM insight.v_cash_daily WHERE tenant = {tenant:String} AND ${COMPANY} AND day <= {to:Date}`,
+
+  cashByDay: `
+    SELECT day, sum(inflow) AS inflow, sum(outflow) AS outflow, sum(net) AS net FROM insight.v_cash_daily
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND day BETWEEN {from:Date} AND {to:Date}
+    GROUP BY day ORDER BY day LIMIT 10000`,
+
+  cashByAccount: `
+    SELECT account_code, account_name, sumIf(inflow, day >= {from:Date}) AS inflow,
+           sumIf(outflow, day >= {from:Date}) AS outflow, sum(net) AS balance
+    FROM insight.v_cash_daily WHERE tenant = {tenant:String} AND ${COMPANY} AND day <= {to:Date}
+    GROUP BY account_code, account_name ORDER BY account_code LIMIT 1000`,
+
+  // Taxes (v_tax_monthly): kind keluaran | masukan | lain | pph_final.
+  taxMonthly: `
+    SELECT month, kind, sum(amount) AS amount FROM insight.v_tax_monthly
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND month BETWEEN toStartOfMonth({from:Date}) AND {to:Date}
+    GROUP BY month, kind ORDER BY month LIMIT 10000`,
+
+  taxByName: `
+    SELECT kind, tax_name, sum(amount) AS amount FROM insight.v_tax_monthly
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND month BETWEEN toStartOfMonth({from:Date}) AND {to:Date}
+    GROUP BY kind, tax_name ORDER BY kind, tax_name LIMIT 1000`,
 } as const;
 
 export type QueryName = keyof typeof QUERIES;

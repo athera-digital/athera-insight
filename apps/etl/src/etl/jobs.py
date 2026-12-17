@@ -212,8 +212,9 @@ def transform_invoice(r: Row) -> list[Any]:
 
 
 _GL_SELECT = """
-SELECT l.id, l.company_id, l.move_id, COALESCE(m.name, '') AS move_name, m.move_type, l.parent_state,
-       l.journal_id, l.account_id, l.partner_id, l.date, l.debit, l.credit, l.balance,
+SELECT l.id, l.company_id, l.move_id, COALESCE(m.name, '') AS move_name, COALESCE(m.ref, '') AS move_ref,
+       m.move_type, l.parent_state, l.journal_id, l.account_id, l.partner_id, l.date, l.debit, l.credit, l.balance,
+       l.tax_line_id,
        GREATEST(l.write_date, m.write_date) AS write_date,
        {ts} AS _cursor_ts, l.id AS _cursor_id
 FROM account_move_line l
@@ -231,6 +232,7 @@ def transform_gl_line(r: Row) -> list[Any]:
         int(r["id"]),
         int(r["move_id"]),
         r["move_name"],
+        r["move_ref"],
         str(r["move_type"] or ""),
         str(r["parent_state"] or ""),
         int(r["journal_id"]),
@@ -240,6 +242,26 @@ def transform_gl_line(r: Row) -> list[Any]:
         _dec(r["debit"], 2),
         _dec(r["credit"], 2),
         _dec(r["balance"], 2),
+        _id(r["tax_line_id"]),
+        to_utc(r["write_date"]),
+    ]
+
+
+SQL_TAXES = f"""
+SELECT t.id, t.company_id, {_tr("t.name")} AS name, t.type_tax_use, t.amount, t.write_date,
+       t.write_date AS _cursor_ts, t.id AS _cursor_id
+FROM account_tax t
+WHERE {_keyset("t.write_date", "t.id")}
+"""
+
+
+def transform_tax(r: Row) -> list[Any]:
+    return [
+        int(r["id"]),
+        int(r["company_id"]),
+        r["name"],
+        str(r["type_tax_use"] or ""),
+        _dec(r["amount"], 4),
         to_utc(r["write_date"]),
     ]
 
@@ -299,6 +321,7 @@ GL_LINE_COLUMNS = (
     "line_id",
     "move_id",
     "move_name",
+    "move_ref",
     "move_type",
     "parent_state",
     "journal_id",
@@ -308,8 +331,10 @@ GL_LINE_COLUMNS = (
     "debit",
     "credit",
     "balance",
+    "tax_line_id",
     "write_date",
 )
+TAX_COLUMNS = ("tax_id", "company_id", "name", "type_tax_use", "amount", "write_date")
 
 ODOO_JOBS = (
     Job("companies", SQL_COMPANIES, "dim_company", COMPANY_COLUMNS, transform_company),
@@ -319,8 +344,11 @@ ODOO_JOBS = (
     Job("sales_lines", SQL_SALES_LINES, "fact_sales_line", SALES_COLUMNS, transform_sales_line),
     Job("sales_lines_by_order", SQL_SALES_LINES_BY_ORDER, "fact_sales_line", SALES_COLUMNS, transform_sales_line),
     Job("invoices", SQL_INVOICES, "fact_invoice", INVOICE_COLUMNS, transform_invoice),
-    Job("gl_lines", SQL_GL_LINES, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
-    Job("gl_lines_by_move", SQL_GL_LINES_BY_MOVE, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
+    Job("taxes", SQL_TAXES, "dim_tax", TAX_COLUMNS, transform_tax),
+    # "_v2": new names start without a watermark, so the first pass reloads every journal item with move_ref and
+    # tax_line_id (03-finance.sql); same write_date, so the reloaded row replaces the old one under FINAL.
+    Job("gl_lines_v2", SQL_GL_LINES, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
+    Job("gl_lines_by_move_v2", SQL_GL_LINES_BY_MOVE, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
 )
 
 
@@ -347,6 +375,7 @@ ODOO_RECONCILES = (
         "dim_product",
         "product_id",
     ),
+    Reconcile("taxes_deletes", "SELECT id FROM account_tax", "dim_tax", "tax_id"),
     Reconcile("gl_accounts_deletes", "SELECT id FROM account_account", "dim_gl_account", "account_id"),
     Reconcile("sales_lines_deletes", "SELECT id FROM sale_order_line", "fact_sales_line", "line_id"),
     Reconcile(
