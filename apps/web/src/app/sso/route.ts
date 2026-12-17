@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { homePage } from "@/lib/roles";
 import { SESSION_COOKIE } from "@/lib/session";
 import { SESSION_TTL, sealSession, ssoKey, verifyToken } from "@/lib/sso";
 
@@ -28,15 +29,16 @@ export async function POST(req: NextRequest) {
   }
   used.set(claims.jti, claims.exp);
 
-  const { tenant, sub, name, cids } = claims;
-  const res = redirect("/sales");
-  res.cookies.set(SESSION_COOKIE, sealSession({ tenant, sub, name, cids, exp: now + SESSION_TTL }, secret), {
+  const { tenant, sub, name, cids, roles } = claims;
+  const res = redirect(homePage(roles));
+  const session = { tenant, sub, name, cids, exp: now + SESSION_TTL, ...(roles && { roles }) };
+  res.cookies.set(SESSION_COOKIE, sealSession(session, secret), {
     httpOnly: true,
     secure: req.headers.get("x-forwarded-proto") === "https" || req.nextUrl.protocol === "https:",
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_TTL,
   });
-  console.info(JSON.stringify({ event: "sso", result: "ok", tenant, sub }));
+  console.info(JSON.stringify({ event: "sso", result: "ok", tenant, sub, roles }));
   return res;
 }

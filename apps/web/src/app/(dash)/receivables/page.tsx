@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { ChartCard, StatTile } from "@/components/ChartCard";
 import { DataTable } from "@/components/DataTable";
 import { FilterBar } from "@/components/FilterBar";
@@ -6,7 +5,7 @@ import { query } from "@/lib/clickhouse";
 import { parseFilters } from "@/lib/filters";
 import { fmtCompact, fmtFull, num } from "@/lib/format";
 import { AGING_BUCKETS, AGING_LABELS } from "@/lib/series";
-import { getSession } from "@/lib/session";
+import { requirePage } from "@/lib/session";
 
 type Invoice = {
   company_id: number;
@@ -20,8 +19,7 @@ type Invoice = {
 };
 
 export default async function ReceivablesPage({ searchParams }: PageProps<"/receivables">) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requirePage("/receivables");
   const filters = parseFilters(await searchParams, "all");
   const scope = { company: filters.company, side: filters.side };
   const [companies, buckets, invoices] = await Promise.all([

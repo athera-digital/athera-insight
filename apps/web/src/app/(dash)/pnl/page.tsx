@@ -1,17 +1,15 @@
-import { redirect } from "next/navigation";
 import { ChartCard, StatTile } from "@/components/ChartCard";
 import { DataTable } from "@/components/DataTable";
 import { FilterBar } from "@/components/FilterBar";
 import { query } from "@/lib/clickhouse";
 import { parseFilters } from "@/lib/filters";
 import { fmtCompact, fmtFull, num } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { requirePage } from "@/lib/session";
 
 const MONTH = new Intl.DateTimeFormat("id-ID", { month: "short", year: "2-digit", timeZone: "UTC" });
 
 export default async function PnlPage({ searchParams }: PageProps<"/pnl">) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requirePage("/pnl");
   const filters = parseFilters(await searchParams, "12m");
   const [companies, monthly, accounts] = await Promise.all([
     query<{ company_id: number; name: string }>("companies", session),

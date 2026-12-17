@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Nav } from "@/components/Nav";
 import { query } from "@/lib/clickhouse";
+import { allowedPages } from "@/lib/roles";
 import { getSession } from "@/lib/session";
 
 async function Freshness() {
@@ -14,18 +15,26 @@ async function Freshness() {
   return <span className="muted small">Data per {text.format(at)} WIB</span>;
 }
 
+async function NavLinks() {
+  const session = await getSession();
+  if (!session) return null;
+  return <Nav links={allowedPages(session.roles).map(({ href, label }) => ({ href, label }))} />;
+}
+
 export default function DashLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <header className="topbar">
-        <Link href="/sales" className="brand">
+        <Link href="/" className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element -- static WebP already sized */}
           <img src="/brand/athera-mark-192.webp" alt="" width={192} height={116} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/athera-wordmark-480.webp" alt="ATHERA" width={480} height={52} />
           <span className="muted">Insight</span>
         </Link>
-        <Nav />
+        <Suspense fallback={<nav />}>
+          <NavLinks />
+        </Suspense>
         <Suspense fallback={null}>
           <Freshness />
         </Suspense>
