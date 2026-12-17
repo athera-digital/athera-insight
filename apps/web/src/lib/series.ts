@@ -28,3 +28,14 @@ export const AGING_LABELS: Record<(typeof AGING_BUCKETS)[number], string> = {
   "61-90": "61–90 hari",
   "90+": "> 90 hari",
 };
+
+/** Balance at the end of each day: opening + running sum of daily movements (input from fillDays). */
+export function runningBalance(opening: number, days: [string, number][]): [string, number][] {
+  const out: [string, number][] = [];
+  let balance = opening;
+  for (const [day, net] of days) {
+    balance += net;
+    out.push([day, balance]);
+  }
+  return out;
+}

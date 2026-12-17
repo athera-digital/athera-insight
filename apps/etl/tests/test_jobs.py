@@ -42,12 +42,12 @@ def test_sales_line_transform_rounds_and_keeps_note_lines():
 
 def test_gl_line_transform():
     r = {
-        "company_id": 1, "id": 5, "move_id": 2, "move_name": "INV/1", "move_type": "out_invoice",
+        "company_id": 1, "id": 5, "move_id": 2, "move_name": "INV/1", "move_ref": "", "move_type": "out_invoice",
         "parent_state": "posted", "journal_id": 1, "account_id": 4, "partner_id": None, "date": date(2026, 12, 1),
-        "debit": 0, "credit": "100.005", "balance": "-100.005", "write_date": datetime(2026, 12, 1),
+        "debit": 0, "credit": "100.005", "balance": "-100.005", "tax_line_id": 3, "write_date": datetime(2026, 12, 1),
     }  # fmt: skip
     out = transform_gl_line(r)
-    assert out[8] is None and out[11] == Decimal("100.01") and out[12] == Decimal("-100.01")
+    assert out[9] is None and out[12] == Decimal("100.01") and out[13] == Decimal("-100.01") and out[14] == 3
 
 
 def test_config_tenants():

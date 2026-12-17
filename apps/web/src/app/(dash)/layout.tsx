@@ -18,7 +18,7 @@ async function Freshness() {
 async function NavLinks() {
   const session = await getSession();
   if (!session) return null;
-  return <Nav links={allowedPages(session.roles).map(({ href, label }) => ({ href, label }))} />;
+  return <Nav links={allowedPages(session.roles).map(({ href, label, group }) => ({ href, label, group }))} />;
 }
 
 export default function DashLayout({ children }: LayoutProps<"/">) {

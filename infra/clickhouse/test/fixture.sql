@@ -23,3 +23,19 @@ INSERT INTO insight.fact_gl_line (tenant, company_id, line_id, move_id, move_nam
     ('t1', 1, 2, 50, 'INV/2026/0001', 'out_invoice', 'posted', 1, 120, 7, '2026-01-01', 1110, 0, 1110, '2026-01-01 00:00:00'),
     ('t1', 1, 3, 60, 'BILL/2026/0001', 'in_invoice', 'posted', 2, 600, NULL, '2026-01-05', 300, 0, 300, '2026-01-05 00:00:00'),
     ('t1', 1, 4, 61, 'BILL/2026/0002', 'in_invoice', 'draft', 2, 600, NULL, '2026-01-06', 999, 0, 999, '2026-01-06 00:00:00');
+-- Finance (03-finance.sql): bank account 101, PPN keluaran tax 1 + refund, PPN masukan tax 2, PPh Final entry.
+INSERT INTO insight.dim_gl_account (tenant, account_id, code, name, account_type, internal_group, active, write_date) VALUES
+    ('t1', 101, '111200', 'Bank BCA', 'asset_cash', 'asset', 1, '2026-01-01 00:00:00'),
+    ('t1', 210, '217100', 'PPN Keluaran', 'liability_current', 'liability', 1, '2026-01-01 00:00:00');
+INSERT INTO insight.dim_tax (tenant, tax_id, company_id, name, type_tax_use, amount, write_date) VALUES
+    ('t1', 1, 1, 'PPN 11%', 'sale', 11, '2026-01-01 00:00:00'),
+    ('t1', 2, 1, 'PPN 11% (beli)', 'purchase', 11, '2026-01-01 00:00:00');
+INSERT INTO insight.fact_gl_line (tenant, company_id, line_id, move_id, move_name, move_ref, move_type, parent_state, journal_id, account_id, partner_id, date, debit, credit, balance, tax_line_id, write_date) VALUES
+    ('t1', 1, 20, 70, 'BNK1/2026/0001', '', 'entry', 'posted', 3, 101, 7, '2026-02-01', 1110, 0, 1110, NULL, '2026-02-01 00:00:00'),
+    ('t1', 1, 21, 71, 'BNK1/2026/0002', '', 'entry', 'posted', 3, 101, NULL, '2026-02-03', 0, 300, -300, NULL, '2026-02-03 00:00:00'),
+    ('t1', 1, 22, 72, 'BNK1/2026/0003', '', 'entry', 'draft', 3, 101, NULL, '2026-02-04', 999, 0, 999, NULL, '2026-02-04 00:00:00'),
+    ('t1', 1, 23, 50, 'INV/2026/0001', '', 'out_invoice', 'posted', 1, 210, 7, '2026-01-01', 0, 110, -110, 1, '2026-01-01 00:00:00'),
+    ('t1', 1, 24, 52, 'RINV/2026/0001', '', 'out_refund', 'posted', 1, 210, 7, '2026-01-20', 11, 0, 11, 1, '2026-01-20 00:00:00'),
+    ('t1', 1, 25, 60, 'BILL/2026/0001', '', 'in_invoice', 'posted', 2, 210, NULL, '2026-01-05', 33, 0, 33, 2, '2026-01-05 00:00:00'),
+    ('t1', 1, 26, 80, 'MISC/2026/0001', 'PPh Final UMKM 2026-01', 'entry', 'posted', 4, 600, NULL, '2026-01-31', 5, 0, 5, NULL, '2026-01-31 00:00:00'),
+    ('t1', 1, 27, 80, 'MISC/2026/0001', 'PPh Final UMKM 2026-01', 'entry', 'posted', 4, 210, NULL, '2026-01-31', 0, 5, -5, NULL, '2026-01-31 00:00:00');

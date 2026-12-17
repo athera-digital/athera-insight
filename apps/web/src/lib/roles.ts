@@ -5,10 +5,12 @@ export const ROLES = ["admin", "finance", "hr", "inventory", "purchase", "sales"
 export type Role = (typeof ROLES)[number];
 
 export const PAGES = [
-  { href: "/sales", label: "Penjualan", role: "sales" },
-  { href: "/receivables", label: "Piutang & utang", role: "finance" },
-  { href: "/pnl", label: "Laba rugi", role: "finance" },
-] as const satisfies readonly { href: string; label: string; role: Role }[];
+  { href: "/sales", label: "Penjualan", role: "sales", group: "Penjualan" },
+  { href: "/cash", label: "Kas & bank", role: "finance", group: "Keuangan" },
+  { href: "/receivables", label: "Piutang & utang", role: "finance", group: "Keuangan" },
+  { href: "/pnl", label: "Laba rugi", role: "finance", group: "Keuangan" },
+  { href: "/tax", label: "Pajak", role: "finance", group: "Keuangan" },
+] as const satisfies readonly { href: string; label: string; role: Role; group: string }[];
 
 export type PageHref = (typeof PAGES)[number]["href"];
 
