@@ -1,6 +1,8 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { canOpen, homePage, type PageHref } from "./roles";
 import { openSession, type Session } from "./sso";
 
 export type { Session };
@@ -21,4 +23,12 @@ export async function getSession(): Promise<Session | null> {
     return { tenant: dev, sub: 0, name: "dev", cids: [], exp: 0 };
   }
   return null;
+}
+
+/** Session for a dashboard page: no session → /login, page outside the user's roles → their home page. */
+export async function requirePage(href: PageHref): Promise<Session> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  if (!canOpen(session.roles, href)) redirect(homePage(session.roles));
+  return session;
 }

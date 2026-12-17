@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { ChartCard, StatTile } from "@/components/ChartCard";
 import { DataTable } from "@/components/DataTable";
 import { FilterBar } from "@/components/FilterBar";
@@ -6,13 +5,12 @@ import { query } from "@/lib/clickhouse";
 import { parseFilters } from "@/lib/filters";
 import { fmtCompact, fmtFull, num } from "@/lib/format";
 import { fillDays, topN } from "@/lib/series";
-import { getSession } from "@/lib/session";
+import { requirePage } from "@/lib/session";
 
 type Amount = { revenue: number };
 
 export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requirePage("/sales");
   const filters = parseFilters(await searchParams, "90d");
   const [companies, [summary], byDay, byCategory, bySalesperson] = await Promise.all([
     query<{ company_id: number; name: string }>("companies", session),

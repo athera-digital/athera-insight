@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { allowedPages, canOpen, homePage, validRoles } from "./roles.ts";
+
+const hrefs = (roles: Parameters<typeof allowedPages>[0]) => allowedPages(roles).map((p) => p.href);
+
+test("pages follow roles", () => {
+  assert.deepEqual(hrefs(["sales"]), ["/sales"]);
+  assert.deepEqual(hrefs(["finance"]), ["/receivables", "/pnl"]);
+  assert.deepEqual(hrefs(["admin"]), ["/sales", "/receivables", "/pnl"]);
+  assert.deepEqual(hrefs(undefined), ["/sales", "/receivables", "/pnl"]);
+  assert.deepEqual(hrefs([]), []);
+  assert.equal(canOpen(["sales"], "/pnl"), false);
+  assert.equal(canOpen(["sales"], "/sales"), true);
+});
+
+test("home page is the first allowed page, else the no-access page", () => {
+  assert.equal(homePage(["finance"]), "/receivables");
+  assert.equal(homePage(["hr"]), "/tanpa-akses");
+  assert.equal(homePage(undefined), "/sales");
+});
+
+test("validRoles", () => {
+  assert.equal(validRoles(["finance", "sales"]), true);
+  assert.equal(validRoles([]), true);
+  assert.equal(validRoles(["root"]), false);
+  assert.equal(validRoles(["sales", "sales"]), false);
+  assert.equal(validRoles("sales"), false);
+});
