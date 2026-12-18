@@ -23,7 +23,8 @@ pos_order pos_order_line pos_payment pos_payment_method stock_quant stock_locati
 account_move_line_account_tax_rel mrp_bom mrp_bom_line uom_uom
 account_tax_pos_order_line_rel ir_model_data ir_module_module pos_config
 athera_3pl_billing athera_3pl_contract athera_3pl_snapshot athera_laundry_order athera_laundry_service_level
-purchase_order purchase_order_line purchase_order_stock_picking_rel stock_picking"
+purchase_order purchase_order_line purchase_order_stock_picking_rel stock_picking
+hr_employee hr_version hr_employee_departure hr_department hr_job"
 log() { echo "insight: $*"; }
 rand() { openssl rand -base64 48 | tr -d '/+=\n' | cut -c1-"$1"; }
 

@@ -707,6 +707,53 @@ def transform_purchase_line(r: Row) -> list[Any]:
     ]
 
 
+# --- HR (Phase 4.6): employees without personal data (hr + hr.version of Odoo 20) ---------------------------------
+# Only ids, company, department, job, active and the join/leave dates: no names or other personal fields. Department
+# and job live on the employee's current version (`current_version_id`, refreshed daily by Odoo): second job by the
+# version's write_date. Joined = Odoo's seniority date (`first_contract_date`), else the record's creation day;
+# left = the latest departure on or after that date (an older one belongs to a block before a re-hire).
+_HR_EMPLOYEE_SELECT = """
+SELECT e.id, e.company_id, v.department_id, v.job_id, e.active,
+       COALESCE(e.first_contract_date, (e.create_date AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Jakarta')::date)
+           AS date_joined,
+       (SELECT max(d.departure_date) FROM hr_employee_departure d WHERE d.employee_id = e.id) AS date_left,
+       GREATEST(e.write_date, v.write_date) AS write_date, {ts} AS _cursor_ts, e.id AS _cursor_id
+FROM hr_employee e
+JOIN hr_version v ON v.id = e.current_version_id
+WHERE {where}
+"""
+SQL_HR_EMPLOYEES = _HR_EMPLOYEE_SELECT.format(ts="e.write_date", where=_keyset("e.write_date", "e.id"))
+SQL_HR_EMPLOYEES_BY_VERSION = _HR_EMPLOYEE_SELECT.format(ts="v.write_date", where=_keyset("v.write_date", "e.id"))
+SQL_HR_DEPARTMENTS = f"""
+SELECT d.id, d.company_id, {_tr("d.name")} AS name, d.write_date, d.write_date AS _cursor_ts, d.id AS _cursor_id
+FROM hr_department d
+WHERE {_keyset("d.write_date", "d.id")}
+"""
+SQL_HR_JOBS = f"""
+SELECT j.id, j.company_id, {_tr("j.name")} AS name, j.write_date, j.write_date AS _cursor_ts, j.id AS _cursor_id
+FROM hr_job j
+WHERE {_keyset("j.write_date", "j.id")}
+"""
+
+
+def transform_hr_employee(r: Row) -> list[Any]:
+    joined, left = r["date_joined"], r["date_left"]
+    return [
+        int(r["company_id"]),
+        int(r["id"]),
+        int(r["department_id"] or 0),
+        int(r["job_id"] or 0),
+        1 if r["active"] else 0,
+        joined,
+        left if left is not None and joined is not None and left >= joined else None,
+        to_utc(r["write_date"]),
+    ]
+
+
+def transform_hr_name(r: Row) -> list[Any]:
+    return [int(r["id"]), int(r["company_id"] or 0), r["name"] or "", to_utc(r["write_date"])]
+
+
 COMPANY_COLUMNS = ("company_id", "name", "currency", "write_date")
 PARTNER_COLUMNS = ("partner_id", "name", "is_company", "city", "country", "write_date")
 PRODUCT_COLUMNS = (
@@ -893,6 +940,18 @@ PURCHASE_LINE_COLUMNS = (
     "open_receipt",
     "write_date",
 )
+HR_EMPLOYEE_COLUMNS = (
+    "company_id",
+    "employee_id",
+    "department_id",
+    "job_id",
+    "active",
+    "date_joined",
+    "date_left",
+    "write_date",
+)
+HR_DEPARTMENT_COLUMNS = ("department_id", "company_id", "name", "write_date")
+HR_JOB_COLUMNS = ("job_id", "company_id", "name", "write_date")
 FNB_TAX_COLUMNS = ("tax_id", "company_id", "is_pbjt", "write_date")
 FNB_MENU_COST_COLUMNS = (
     "company_id",
@@ -964,6 +1023,17 @@ ODOO_JOBS = (
         PURCHASE_LINE_COLUMNS,
         transform_purchase_line,
     ),
+    # Skipped where hr is not installed.
+    Job("hr_employees", SQL_HR_EMPLOYEES, "fact_hr_employee", HR_EMPLOYEE_COLUMNS, transform_hr_employee),
+    Job(
+        "hr_employees_by_version",
+        SQL_HR_EMPLOYEES_BY_VERSION,
+        "fact_hr_employee",
+        HR_EMPLOYEE_COLUMNS,
+        transform_hr_employee,
+    ),
+    Job("hr_departments", SQL_HR_DEPARTMENTS, "dim_hr_department", HR_DEPARTMENT_COLUMNS, transform_hr_name),
+    Job("hr_jobs", SQL_HR_JOBS, "dim_hr_job", HR_JOB_COLUMNS, transform_hr_name),
     # Skipped where athera_laundry is not installed (missing table / column).
     Job("laundry_orders", SQL_LAUNDRY_ORDERS, "fact_laundry_order", LAUNDRY_ORDER_COLUMNS, transform_laundry_order),
     Job(
@@ -1040,6 +1110,9 @@ ODOO_RECONCILES = (
         "fact_purchase_line",
         "line_id",
     ),
+    Reconcile("hr_employees_deletes", "SELECT id FROM hr_employee", "fact_hr_employee", "employee_id"),
+    Reconcile("hr_departments_deletes", "SELECT id FROM hr_department", "dim_hr_department", "department_id"),
+    Reconcile("hr_jobs_deletes", "SELECT id FROM hr_job", "dim_hr_job", "job_id"),
     Reconcile("laundry_orders_deletes", "SELECT id FROM athera_laundry_order", "fact_laundry_order", "order_id"),
     # Reads the module column only so that the reconcile is skipped, like the load, where the module is missing.
     Reconcile(

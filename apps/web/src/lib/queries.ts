@@ -209,6 +209,27 @@ export const QUERIES = {
     WHERE tenant = {tenant:String} AND ${COMPANY} AND to_receive
     ORDER BY is_late DESC, date_planned, order_ref LIMIT 500`,
 
+  // HR (Odoo hr, no personal data in the mart): employed now = Odoo's Employees list (active), per department/job.
+  // Per month (at most the last 60 months of the period): joiners / leavers by date, headcount at month end (or today
+  // for the current month) = joined by then and not left before; archived employees without a departure are left out.
+  hrNow: `
+    SELECT department, job, count() AS employees
+    FROM insight.v_hr_employee
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND employed
+    GROUP BY department_id, department, job_id, job ORDER BY department, job LIMIT 1000`,
+
+  hrMonthly: `
+    WITH toStartOfMonth({to:Date}) AS last,
+      greatest(toStartOfMonth({from:Date}), addMonths(last, -59)) AS first
+    SELECT month, least(toLastDayOfMonth(month), toDate(now('Asia/Jakarta'))) AS day_end,
+      countIf(date_joined <= day_end AND (date_left IS NULL OR date_left >= day_end)) AS headcount,
+      countIf(toStartOfMonth(date_joined) = month) AS joiners,
+      countIf(date_left IS NOT NULL AND toStartOfMonth(date_left) = month) AS leavers
+    FROM insight.v_hr_employee
+    ARRAY JOIN arrayMap(i -> addMonths(first, i), range(toUInt32(dateDiff('month', first, last) + 1))) AS month
+    WHERE tenant = {tenant:String} AND ${COMPANY}
+    GROUP BY month, day_end ORDER BY month LIMIT 60`,
+
   // Laundry (athera_laundry): open tickets now per stage, late (past the promised time) and unclaimed (ready longer
   // than the company's limit, as the module's Belum diambil list); tickets received per day in the period.
   laundryStages: `

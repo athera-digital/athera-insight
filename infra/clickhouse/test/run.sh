@@ -62,4 +62,9 @@ P2	PT Pemasok B	2026-04-10 09:00:00	200	200	1	0
 P3	CV Pemasok A	2026-04-01 10:00:00	300	0	0	0
 P6	PT Pemasok B	2026-04-02 10:00:00	90	90	1	0" \
   "SELECT order_ref, vendor, date_approve, amount, amount_open, to_receive, is_late FROM insight.v_purchase_order WHERE tenant = 't7' ORDER BY order_ref"
+check "hr: newest version, names, archived without departure and deleted left out" "1	Dapur	Koki	1	2025-06-01	\\N
+2	Kasir & Pelayan	Kasir	0	2025-09-01	2026-02-15
+3		Kasir	1	2026-03-01	\\N
+6	Kasir & Pelayan	Kasir	1	2025-01-01	2099-01-31" \
+  "SELECT employee_id, department, job, employed, date_joined, date_left FROM insight.v_hr_employee WHERE tenant = 't8' ORDER BY employee_id"
 echo "all checks passed"
