@@ -4,6 +4,11 @@
 export const ROLES = ["admin", "finance", "hr", "inventory", "purchase", "sales"] as const;
 export type Role = (typeof ROLES)[number];
 
+// Industry modules (Athera verticals): a page with a `vertical` shows only for tenants whose mart has that module's
+// data (query `verticals`).
+export const VERTICALS = ["fnb"] as const;
+export type Vertical = (typeof VERTICALS)[number];
+
 export const PAGES = [
   { href: "/sales", label: "Penjualan", role: "sales", group: "Penjualan" },
   { href: "/pos", label: "Penjualan POS", role: "sales", group: "Penjualan" },
@@ -12,7 +17,8 @@ export const PAGES = [
   { href: "/pnl", label: "Laba rugi", role: "finance", group: "Keuangan" },
   { href: "/tax", label: "Pajak", role: "finance", group: "Keuangan" },
   { href: "/stock", label: "Stok", role: "inventory", group: "Operasional" },
-] as const satisfies readonly { href: string; label: string; role: Role; group: string }[];
+  { href: "/fnb", label: "Food cost & PBJT", role: "finance", group: "Operasional", vertical: "fnb" },
+] as const satisfies readonly { href: string; label: string; role: Role; group: string; vertical?: Vertical }[];
 
 export type PageHref = (typeof PAGES)[number]["href"];
 
@@ -27,18 +33,26 @@ export function validRoles(v: unknown): v is Role[] {
 
 /**
  * Pages a session may open. `roles` undefined = token from an athera_insight older than 20.0.1.1.0: all pages
- * until every Odoo runs the new module (Phase 4 step 4.7). "admin" = all pages.
+ * until every Odoo runs the new module (Phase 4 step 4.7). "admin" = all pages. Vertical pages need the tenant's
+ * `verticals`.
  */
-export function allowedPages(roles: readonly Role[] | undefined) {
-  if (roles === undefined || roles.includes("admin")) return [...PAGES];
-  return PAGES.filter((p) => roles.includes(p.role));
+export function allowedPages(roles: readonly Role[] | undefined, verticals: readonly Vertical[] = []) {
+  return PAGES.filter(
+    (p) =>
+      (!("vertical" in p) || verticals.includes(p.vertical)) &&
+      (roles === undefined || roles.includes("admin") || roles.includes(p.role)),
+  );
 }
 
-export function canOpen(roles: readonly Role[] | undefined, href: PageHref): boolean {
-  return allowedPages(roles).some((p) => p.href === href);
+export function canOpen(roles: readonly Role[] | undefined, href: PageHref, verticals: readonly Vertical[] = []) {
+  return allowedPages(roles, verticals).some((p) => p.href === href);
 }
 
 /** Where a signed-in user lands: their first page, or the no-access page. */
-export function homePage(roles: readonly Role[] | undefined): string {
-  return allowedPages(roles)[0]?.href ?? "/tanpa-akses";
+export function homePage(roles: readonly Role[] | undefined, verticals: readonly Vertical[] = []): string {
+  return allowedPages(roles, verticals)[0]?.href ?? "/tanpa-akses";
+}
+
+export function toVerticals(rows: readonly { vertical: string }[]): Vertical[] {
+  return VERTICALS.filter((v) => rows.some((r) => r.vertical === v));
 }

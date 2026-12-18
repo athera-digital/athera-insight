@@ -5,12 +5,16 @@ import pytest
 
 from etl import config
 from etl.jobs import (
+    FNB_MENU_COST_COLUMNS,
+    GL_LINE_COLUMNS,
     ODOO_JOBS,
     POS_LINE_COLUMNS,
     POS_PAYMENT_COLUMNS,
     STOCK_MOVE_COLUMNS,
     STOCK_QUANT_COLUMNS,
     internal_group,
+    transform_fnb_menu_cost,
+    transform_fnb_tax,
     transform_gl_line,
     transform_pos_line,
     transform_pos_payment,
@@ -57,10 +61,14 @@ def test_gl_line_transform():
     r = {
         "company_id": 1, "id": 5, "move_id": 2, "move_name": "INV/1", "move_ref": "", "move_type": "out_invoice",
         "parent_state": "posted", "journal_id": 1, "account_id": 4, "partner_id": None, "date": date(2026, 12, 1),
-        "debit": 0, "credit": "100.005", "balance": "-100.005", "tax_line_id": 3, "write_date": datetime(2026, 12, 1),
+        "debit": 0, "credit": "100.005", "balance": "-100.005", "tax_line_id": 3, "tax_ids": [4, 7],
+        "write_date": datetime(2026, 12, 1),
     }  # fmt: skip
     out = transform_gl_line(r)
+    assert len(out) == len(GL_LINE_COLUMNS)
     assert out[9] is None and out[12] == Decimal("100.01") and out[13] == Decimal("-100.01") and out[14] == 3
+    assert out[15] == [4, 7]
+    assert transform_gl_line({**r, "tax_ids": None})[15] == []
 
 
 def test_config_tenants():
@@ -112,3 +120,15 @@ def test_stock_transforms():
     }  # fmt: skip
     out = transform_stock_move(move)
     assert len(out) == len(STOCK_MOVE_COLUMNS) and out[5:7] == ["internal", "customer"]
+
+
+def test_fnb_transforms():
+    assert transform_fnb_tax({"id": 5, "company_id": 2, "athera_is_pbjt": True, "write_date": datetime(2026, 12, 1)})[
+        :3
+    ] == [5, 2, 1]
+    menu = {
+        "company_id": 2, "row_id": 1200002, "bom_id": 12, "product_tmpl_id": 30, "product_name": "Nasi goreng",
+        "price": "25000", "cost": "8333.3333", "write_date": datetime(2026, 12, 1),
+    }  # fmt: skip
+    out = transform_fnb_menu_cost(menu)
+    assert len(out) == len(FNB_MENU_COST_COLUMNS) and out[5:7] == [Decimal("25000.00"), Decimal("8333.33")]

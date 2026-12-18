@@ -2,7 +2,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { canOpen, homePage, type PageHref } from "./roles";
+import { query } from "./clickhouse";
+import { canOpen, homePage, type PageHref, toVerticals, type Vertical } from "./roles";
 import { openSession, type Session } from "./sso";
 
 export type { Session };
@@ -25,10 +26,19 @@ export async function getSession(): Promise<Session | null> {
   return null;
 }
 
-/** Session for a dashboard page: no session → /login, page outside the user's roles → their home page. */
+/** Industry modules with data for the session's tenant; none when the mart cannot be read. */
+export async function tenantVerticals(session: Session): Promise<Vertical[]> {
+  return toVerticals(await query<{ vertical: string }>("verticals", session).catch(() => []));
+}
+
+/**
+ * Session for a dashboard page: no session → /login, page outside the user's roles or the tenant's modules → their
+ * home page.
+ */
 export async function requirePage(href: PageHref): Promise<Session> {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (!canOpen(session.roles, href)) redirect(homePage(session.roles));
+  const verticals = await tenantVerticals(session);
+  if (!canOpen(session.roles, href, verticals)) redirect(homePage(session.roles, verticals));
   return session;
 }

@@ -36,4 +36,10 @@ Tunai	cash	66.5	1" \
 check "stock: owned only, qty x cost, last outgoing move (internal transfers ignored)" "30	Kopi susu	15	37.5	2026-03-02 09:00:00
 32	Gula aren	4	40	\N" \
   "SELECT product_id, product_name, quantity, value, last_out FROM insight.v_stock_on_hand WHERE tenant = 't1' ORDER BY product_id"
+check "pbjt: base = lines taxed with PBJT, tax = PBJT tax lines, draft excluded" "2026-05-01	200	20" \
+  "SELECT month, base, tax FROM insight.v_pbjt_monthly WHERE tenant = 't3'"
+check "food cost: income vs expense_direct_cost, posted only" "2026-05-01	250	75" \
+  "SELECT month, sales, cogs FROM insight.v_food_cost_monthly WHERE tenant = 't3' AND month = '2026-05-01'"
+check "menu cost: newest version" "Nasi goreng	25000	8000" \
+  "SELECT product_name, price, cost FROM insight.fact_fnb_menu_cost FINAL WHERE tenant = 't3'"
 echo "all checks passed"

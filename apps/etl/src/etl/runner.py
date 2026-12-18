@@ -14,7 +14,8 @@ log = logging.getLogger(__name__)
 
 
 class SourceTableMissing(Exception):
-    """The source lacks a table the job reads (e.g. the Odoo app is not installed): the job is skipped, not failed."""
+    """The source lacks a table or column the job reads (the Odoo app or Athera module is not installed): the job is
+    skipped, not failed."""
 
 
 class Source(Protocol):

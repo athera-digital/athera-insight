@@ -35,7 +35,7 @@ class PgSource:
         ) as conn:
             try:
                 return conn.execute(sql, params).fetchall()
-            except psycopg.errors.UndefinedTable as exc:
+            except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn) as exc:
                 raise SourceTableMissing(str(exc).splitlines()[0]) from exc
 
     def ids(self, sql: str) -> set[int]:
@@ -44,7 +44,7 @@ class PgSource:
         ) as conn:
             try:
                 return {int(r[0]) for r in conn.execute(sql)}
-            except psycopg.errors.UndefinedTable as exc:
+            except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn) as exc:
                 raise SourceTableMissing(str(exc).splitlines()[0]) from exc
 
 
