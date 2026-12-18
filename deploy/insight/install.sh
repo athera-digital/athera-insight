@@ -21,7 +21,8 @@ TABLES="res_company res_currency res_partner res_country product_product product
 account_account account_move account_move_line account_tax sale_order sale_order_line
 pos_order pos_order_line pos_payment pos_payment_method stock_quant stock_location stock_move
 account_move_line_account_tax_rel mrp_bom mrp_bom_line uom_uom
-account_tax_pos_order_line_rel ir_model_data ir_module_module pos_config"
+account_tax_pos_order_line_rel ir_model_data ir_module_module pos_config
+athera_3pl_billing athera_3pl_contract athera_3pl_snapshot"
 log() { echo "insight: $*"; }
 rand() { openssl rand -base64 48 | tr -d '/+=\n' | cut -c1-"$1"; }
 

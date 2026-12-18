@@ -46,4 +46,9 @@ check "ppn digunggung: rows per day/code, 11/12 rounding, left-out lines, stlg (
 2026-04-01	Normal	1501	1376	165	0	165.11
 2026-04-02	Normal	1000	1000	120	200	120" \
   "SELECT day, trx_code, base, other_base, vat, stlg, booked_tax FROM insight.v_ppn_digunggung WHERE tenant = 't4' ORDER BY day, trx_code"
+check "3pl billing: newest version, cancelled/no-invoice/deleted left out, owner name" "1	PT Pemilik A	INV/1	posted	1000000
+2	PT Pemilik B	/	draft	500000" \
+  "SELECT billing_id, partner_name, invoice_name, invoice_state, amount_untaxed FROM insight.v_3pl_billing WHERE tenant = 't5' ORDER BY billing_id"
+check "3pl snapshot: newest per day, pallet-days" "PT Pemilik A	8	2.7" \
+  "SELECT partner_name, sum(pallets), sum(volume) FROM insight.v_3pl_snapshot WHERE tenant = 't5' GROUP BY partner_name"
 echo "all checks passed"
