@@ -98,3 +98,19 @@ INSERT INTO insight.fact_retail_pos_line (tenant, company_id, line_id, order_id,
     ('t4', 1, 8, 7, 'T/7', '2026-04-02 10:00:00', 'paid', 2, 'Kasir 1', 0, 'Normal', 'A', 0, 20, 1000, 120, '2026-04-02 00:00:00');
 INSERT INTO insight.dim_module (tenant, module_id, name, state, write_date) VALUES
     ('t4', 1, 'athera_retail', 'installed', '2026-01-01 00:00:00'), ('t4', 2, 'athera_fnb', 'uninstalled', '2026-01-01 00:00:00');
+
+-- 3PL (07-3pl.sql), own tenant t5: billing 1 draft then posted (newest wins: posted 1000000); billing 2 draft 500000;
+-- cancelled and deleted invoices, and a deleted billing, left out. Snapshots: 2 days, owner name from dim_partner.
+INSERT INTO insight.dim_partner (tenant, partner_id, name, is_company, city, country, write_date) VALUES
+    ('t5', 40, 'PT Pemilik A', 1, '', 'ID', '2026-01-01 00:00:00'), ('t5', 41, 'PT Pemilik B', 1, '', 'ID', '2026-01-01 00:00:00');
+INSERT INTO insight.fact_3pl_billing (tenant, company_id, billing_id, contract_id, contract_name, partner_id, date_from, date_to, invoice_name, invoice_state, amount_untaxed, write_date, is_deleted) VALUES
+    ('t5', 1, 1, 1, 'KTR/A', 40, '2026-11-01', '2026-11-30', '/', 'draft', 900000, '2026-12-01 00:00:00', 0),
+    ('t5', 1, 1, 1, 'KTR/A', 40, '2026-11-01', '2026-11-30', 'INV/1', 'posted', 1000000, '2026-12-02 00:00:00', 0),
+    ('t5', 1, 2, 2, 'KTR/B', 41, '2026-11-10', '2026-11-30', '/', 'draft', 500000, '2026-12-01 00:00:00', 0),
+    ('t5', 1, 3, 1, 'KTR/A', 40, '2026-10-01', '2026-10-31', 'INV/0', 'cancel', 999, '2026-11-01 00:00:00', 0),
+    ('t5', 1, 4, 2, 'KTR/B', 41, '2026-10-01', '2026-10-31', '', '', 0, '2026-11-01 00:00:00', 0),
+    ('t5', 1, 5, 2, 'KTR/B', 41, '2026-09-01', '2026-09-30', 'INV/9', 'posted', 777, '2026-11-01 00:00:00', 1);
+INSERT INTO insight.fact_3pl_snapshot (tenant, company_id, snapshot_id, contract_id, partner_id, date, pallets, volume, locations, write_date) VALUES
+    ('t5', 1, 1, 1, 40, '2026-11-01', 4, 1.5, 4, '2026-11-01 00:00:00'),
+    ('t5', 1, 1, 1, 40, '2026-11-01', 5, 1.5, 4, '2026-11-02 00:00:00'),
+    ('t5', 1, 2, 1, 40, '2026-11-02', 3, 1.2, 3, '2026-11-02 00:00:00');

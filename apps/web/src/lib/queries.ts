@@ -15,7 +15,7 @@ export const QUERIES = {
   // Industry modules installed for this tenant (lib/roles.ts VERTICALS): athera_<vertical> in Odoo.
   verticals: `
     SELECT substring(name, 8) AS vertical FROM insight.dim_module FINAL
-    WHERE tenant = {tenant:String} AND is_deleted = 0 AND state = 'installed' AND name IN ('athera_fnb', 'athera_retail')
+    WHERE tenant = {tenant:String} AND is_deleted = 0 AND state = 'installed' AND name IN ('athera_fnb', 'athera_retail', 'athera_3pl')
     LIMIT 10`,
 
   freshness: `
@@ -166,6 +166,28 @@ export const QUERIES = {
     FROM insight.fact_retail_pos_line FINAL
     WHERE tenant = {tenant:String} AND ${COMPANY} AND is_deleted = 0 AND state IN ('paid', 'done')
       AND toDate(order_date) BETWEEN {from:Date} AND {to:Date}`,
+
+  // 3PL (athera_3pl): monthly billings per owner as the module's Tagihan list (amount = invoice untaxed; cancelled
+  // and deleted invoices left out), and the daily snapshots storage is billed from. Month = the billing's period.
+  tplBillingMonthly: `
+    SELECT toStartOfMonth(date_from) AS month, sumIf(amount_untaxed, invoice_state = 'posted') AS posted,
+           sumIf(amount_untaxed, invoice_state = 'draft') AS draft
+    FROM insight.v_3pl_billing
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND date_from BETWEEN {from:Date} AND {to:Date}
+    GROUP BY month ORDER BY month LIMIT 1000`,
+
+  tplBillings: `
+    SELECT partner_name, contract_name, date_from, date_to, invoice_name, invoice_state, amount_untaxed
+    FROM insight.v_3pl_billing
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND date_from BETWEEN {from:Date} AND {to:Date}
+    ORDER BY date_from DESC, partner_name, contract_name LIMIT 500`,
+
+  tplStorageByOwner: `
+    SELECT partner_name, count() AS days, sum(pallets) AS pallet_days, sum(volume) AS m3_days,
+           argMax(pallets, date) AS last_pallets, argMax(volume, date) AS last_volume, max(date) AS last_date
+    FROM insight.v_3pl_snapshot
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND date BETWEEN {from:Date} AND {to:Date}
+    GROUP BY partner_id, partner_name ORDER BY pallet_days DESC, partner_name LIMIT 500`,
 } as const;
 
 export type QueryName = keyof typeof QUERIES;

@@ -15,6 +15,7 @@ def test_packaged_schema_is_ordered_and_idempotent():
         "04-operation.sql",
         "05-fnb.sql",
         "06-retail.sql",
+        "07-3pl.sql",
     ]
     stmts = [s for _, sql in files for s in statements(sql)]
     assert stmts[0] == "CREATE DATABASE IF NOT EXISTS insight"

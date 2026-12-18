@@ -557,6 +557,66 @@ def transform_retail_line(r: Row) -> list[Any]:
     ]
 
 
+# --- 3PL vertical (Phase 4.4b, athera_3pl): monthly billing per owner and daily stock snapshots ------------------
+# A billing's amount and status are its invoice's (posting writes the invoice, not the billing): second job by the
+# invoice's write_date.
+_3PL_BILLING_SELECT = """
+SELECT b.id, c.company_id, b.contract_id, c.name AS contract_name, c.partner_id, b.date_from, b.date_to,
+       COALESCE(m.name, '') AS invoice_name, COALESCE(m.state, '') AS invoice_state,
+       COALESCE(m.amount_untaxed, 0) AS amount_untaxed,
+       GREATEST(b.write_date, m.write_date) AS write_date, {ts} AS _cursor_ts, b.id AS _cursor_id
+FROM athera_3pl_billing b
+JOIN athera_3pl_contract c ON c.id = b.contract_id
+{join} account_move m ON m.id = b.move_id
+WHERE {where}
+"""
+SQL_3PL_BILLINGS = _3PL_BILLING_SELECT.format(
+    ts="b.write_date", join="LEFT JOIN", where=_keyset("b.write_date", "b.id")
+)
+SQL_3PL_BILLINGS_BY_MOVE = _3PL_BILLING_SELECT.format(
+    ts="m.write_date", join="JOIN", where=_keyset("m.write_date", "b.id")
+)
+
+
+def transform_3pl_billing(r: Row) -> list[Any]:
+    return [
+        int(r["company_id"]),
+        int(r["id"]),
+        int(r["contract_id"]),
+        r["contract_name"] or "",
+        int(r["partner_id"]),
+        r["date_from"],
+        r["date_to"],
+        str(r["invoice_name"] or ""),
+        str(r["invoice_state"] or ""),
+        _dec(r["amount_untaxed"], 2),
+        to_utc(r["write_date"]),
+    ]
+
+
+SQL_3PL_SNAPSHOTS = f"""
+SELECT s.id, c.company_id, s.contract_id, c.partner_id, s.date, s.pallets, s.volume, s.locations, s.write_date,
+       s.write_date AS _cursor_ts, s.id AS _cursor_id
+FROM athera_3pl_snapshot s
+JOIN athera_3pl_contract c ON c.id = s.contract_id
+WHERE {_keyset("s.write_date", "s.id")}
+"""
+
+
+def transform_3pl_snapshot(r: Row) -> list[Any]:
+    return [
+        int(r["company_id"]),
+        int(r["id"]),
+        int(r["contract_id"]),
+        int(r["partner_id"]),
+        r["date"],
+        int(r["pallets"] or 0),
+        _dec(r["volume"], 3),
+        int(r["locations"] or 0),
+        to_utc(r["write_date"]),
+    ]
+
+
 COMPANY_COLUMNS = ("company_id", "name", "currency", "write_date")
 PARTNER_COLUMNS = ("partner_id", "name", "is_company", "city", "country", "write_date")
 PRODUCT_COLUMNS = (
@@ -683,6 +743,30 @@ RETAIL_LINE_COLUMNS = (
     "booked_tax",
     "write_date",
 )
+TPL_BILLING_COLUMNS = (
+    "company_id",
+    "billing_id",
+    "contract_id",
+    "contract_name",
+    "partner_id",
+    "date_from",
+    "date_to",
+    "invoice_name",
+    "invoice_state",
+    "amount_untaxed",
+    "write_date",
+)
+TPL_SNAPSHOT_COLUMNS = (
+    "company_id",
+    "snapshot_id",
+    "contract_id",
+    "partner_id",
+    "date",
+    "pallets",
+    "volume",
+    "locations",
+    "write_date",
+)
 FNB_TAX_COLUMNS = ("tax_id", "company_id", "is_pbjt", "write_date")
 FNB_MENU_COST_COLUMNS = (
     "company_id",
@@ -735,6 +819,16 @@ ODOO_JOBS = (
     # Skipped where athera_fnb / mrp is not installed.
     Job("fnb_taxes", SQL_FNB_TAXES, "dim_fnb_tax", FNB_TAX_COLUMNS, transform_fnb_tax),
     Job("fnb_menu_costs", SQL_FNB_MENU_COSTS, "fact_fnb_menu_cost", FNB_MENU_COST_COLUMNS, transform_fnb_menu_cost),
+    # Skipped where athera_3pl is not installed.
+    Job("3pl_billings", SQL_3PL_BILLINGS, "fact_3pl_billing", TPL_BILLING_COLUMNS, transform_3pl_billing),
+    Job(
+        "3pl_billings_by_move",
+        SQL_3PL_BILLINGS_BY_MOVE,
+        "fact_3pl_billing",
+        TPL_BILLING_COLUMNS,
+        transform_3pl_billing,
+    ),
+    Job("3pl_snapshots", SQL_3PL_SNAPSHOTS, "fact_3pl_snapshot", TPL_SNAPSHOT_COLUMNS, transform_3pl_snapshot),
 )
 
 
@@ -794,4 +888,6 @@ ODOO_RECONCILES = (
         "fact_fnb_menu_cost",
         "row_id",
     ),
+    Reconcile("3pl_billings_deletes", "SELECT id FROM athera_3pl_billing", "fact_3pl_billing", "billing_id"),
+    Reconcile("3pl_snapshots_deletes", "SELECT id FROM athera_3pl_snapshot", "fact_3pl_snapshot", "snapshot_id"),
 )

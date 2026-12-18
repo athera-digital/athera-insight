@@ -13,8 +13,12 @@ from etl.jobs import (
     RETAIL_LINE_COLUMNS,
     STOCK_MOVE_COLUMNS,
     STOCK_QUANT_COLUMNS,
+    TPL_BILLING_COLUMNS,
+    TPL_SNAPSHOT_COLUMNS,
     internal_group,
     retail_classify,
+    transform_3pl_billing,
+    transform_3pl_snapshot,
     transform_fnb_menu_cost,
     transform_fnb_tax,
     transform_gl_line,
@@ -167,3 +171,20 @@ def test_retail_line_transform():
     assert out[8:12] == [0, "Normal", "A", 1]  # discount line follows the goods it discounts
     assert out[13:15] == [Decimal("-5000.00"), Decimal("-550.00")]
     assert transform_retail_line({**r, "is_discount": False})[10] == "B"
+
+
+def test_3pl_transforms():
+    billing = {
+        "id": 3, "company_id": 5, "contract_id": 2, "contract_name": "KTR/001", "partner_id": 40,
+        "date_from": date(2026, 11, 1), "date_to": date(2026, 11, 30), "invoice_name": None, "invoice_state": None,
+        "amount_untaxed": None, "write_date": datetime(2026, 12, 1, 4),
+    }  # fmt: skip
+    out = transform_3pl_billing(billing)
+    assert len(out) == len(TPL_BILLING_COLUMNS)
+    assert out[7:10] == ["", "", Decimal("0.00")]  # invoice deleted: billing kept, left out by the view
+    snap = {
+        "id": 9, "company_id": 5, "contract_id": 2, "partner_id": 40, "date": date(2026, 11, 2), "pallets": 4,
+        "volume": 1.2345, "locations": None, "write_date": datetime(2026, 11, 2, 17),
+    }  # fmt: skip
+    out = transform_3pl_snapshot(snap)
+    assert len(out) == len(TPL_SNAPSHOT_COLUMNS) and out[5:8] == [4, Decimal("1.235"), 0]
