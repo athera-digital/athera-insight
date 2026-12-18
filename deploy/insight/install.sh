@@ -19,7 +19,8 @@ ch_env=/srv/athera/platform/clickhouse/.env
 PSQL=(docker compose -f /srv/athera/platform/postgres/compose.yaml exec -T -u postgres postgres psql -v ON_ERROR_STOP=1 -qAt)
 TABLES="res_company res_currency res_partner res_country product_product product_template product_category
 account_account account_move account_move_line account_tax sale_order sale_order_line
-pos_order pos_order_line pos_payment pos_payment_method stock_quant stock_location stock_move"
+pos_order pos_order_line pos_payment pos_payment_method stock_quant stock_location stock_move
+account_move_line_account_tax_rel mrp_bom mrp_bom_line uom_uom"
 log() { echo "insight: $*"; }
 rand() { openssl rand -base64 48 | tr -d '/+=\n' | cut -c1-"$1"; }
 

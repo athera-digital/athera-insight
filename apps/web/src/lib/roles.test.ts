@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allowedPages, canOpen, homePage, validRoles } from "./roles.ts";
+import { allowedPages, canOpen, homePage, toVerticals, validRoles } from "./roles.ts";
 
 const hrefs = (roles: Parameters<typeof allowedPages>[0]) => allowedPages(roles).map((p) => p.href);
 
@@ -14,6 +14,15 @@ test("pages follow roles", () => {
   assert.deepEqual(hrefs([]), []);
   assert.equal(canOpen(["sales"], "/pnl"), false);
   assert.equal(canOpen(["sales"], "/sales"), true);
+});
+
+test("vertical pages only for tenants with the module", () => {
+  assert.equal(canOpen(["finance"], "/fnb"), false);
+  assert.equal(canOpen(["finance"], "/fnb", ["fnb"]), true);
+  assert.equal(canOpen(["sales"], "/fnb", ["fnb"]), false);
+  assert.equal(canOpen(["admin"], "/fnb"), false);
+  assert.deepEqual(allowedPages(undefined, ["fnb"]).at(-1)?.href, "/fnb");
+  assert.deepEqual(toVerticals([{ vertical: "fnb" }, { vertical: "other" }]), ["fnb"]);
 });
 
 test("home page is the first allowed page, else the no-access page", () => {

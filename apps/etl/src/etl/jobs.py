@@ -215,6 +215,8 @@ _GL_SELECT = """
 SELECT l.id, l.company_id, l.move_id, COALESCE(m.name, '') AS move_name, COALESCE(m.ref, '') AS move_ref,
        m.move_type, l.parent_state, l.journal_id, l.account_id, l.partner_id, l.date, l.debit, l.credit, l.balance,
        l.tax_line_id,
+       ARRAY(SELECT r.account_tax_id FROM account_move_line_account_tax_rel r
+             WHERE r.account_move_line_id = l.id ORDER BY 1) AS tax_ids,
        GREATEST(l.write_date, m.write_date) AS write_date,
        {ts} AS _cursor_ts, l.id AS _cursor_id
 FROM account_move_line l
@@ -243,6 +245,7 @@ def transform_gl_line(r: Row) -> list[Any]:
         _dec(r["credit"], 2),
         _dec(r["balance"], 2),
         _id(r["tax_line_id"]),
+        [int(t) for t in r["tax_ids"] or ()],
         to_utc(r["write_date"]),
     ]
 
@@ -384,6 +387,65 @@ def transform_stock_move(r: Row) -> list[Any]:
     ]
 
 
+# --- FnB vertical (Phase 4.4b, athera_fnb) --------------------------------------------------------------------
+# account_tax.athera_is_pbjt exists only where athera_fnb is installed; elsewhere the job is skipped.
+
+SQL_FNB_TAXES = f"""
+SELECT t.id, t.company_id, t.athera_is_pbjt, t.write_date, t.write_date AS _cursor_ts, t.id AS _cursor_id
+FROM account_tax t
+WHERE {_keyset("t.write_date", "t.id")}
+"""
+
+
+def transform_fnb_tax(r: Row) -> list[Any]:
+    return [int(r["id"]), int(r["company_id"]), 1 if r["athera_is_pbjt"] else 0, to_utc(r["write_date"])]
+
+
+# Menu cost = athera.fnb.report.food_cost(): active kit BoMs (type phantom) of saleable products, per company (a BoM
+# without company applies to every company); cost = Σ component qty in its product unit × component cost for the
+# company, per one unit of the menu item. Unit conversion as Odoo 20 uom: qty × from.factor / to.factor.
+# One row per (BoM, company): row_id = bom_id × 100000 + company_id. The cursor follows the BoM, its lines, the
+# menu template and the components (a cost change writes the component's product_product row).
+_MENU_COST = """
+SELECT b.id * 100000 + c.id AS row_id, b.id AS bom_id, c.id AS company_id, t.id AS product_tmpl_id,
+       {name} AS product_name, t.list_price AS price,
+       COALESCE(SUM(bl.product_qty * lu.factor / cu.factor
+                     * COALESCE((cp.standard_price ->> c.id::text)::numeric, 0)), 0)
+         / NULLIF(b.product_qty * bu.factor / tu.factor, 0) AS cost,
+       GREATEST(b.write_date, t.write_date, MAX(bl.write_date), MAX(cp.write_date)) AS write_date
+FROM mrp_bom b
+JOIN product_template t ON t.id = b.product_tmpl_id
+JOIN uom_uom bu ON bu.id = b.uom_id
+JOIN uom_uom tu ON tu.id = t.uom_id
+JOIN res_company c ON b.company_id IS NULL OR b.company_id = c.id
+LEFT JOIN mrp_bom_line bl ON bl.bom_id = b.id
+LEFT JOIN uom_uom lu ON lu.id = bl.uom_id
+LEFT JOIN product_product cp ON cp.id = bl.product_id
+LEFT JOIN product_template ct ON ct.id = cp.product_tmpl_id
+LEFT JOIN uom_uom cu ON cu.id = ct.uom_id
+WHERE b.type = 'phantom' AND b.active AND t.sale_ok
+GROUP BY b.id, c.id, t.id, bu.factor, tu.factor
+"""
+SQL_FNB_MENU_COSTS = f"""
+SELECT m.*, m.write_date AS _cursor_ts, m.row_id AS _cursor_id
+FROM ({_MENU_COST.format(name=_tr("t.name"))}) m
+WHERE {_keyset("m.write_date", "m.row_id")}
+"""
+
+
+def transform_fnb_menu_cost(r: Row) -> list[Any]:
+    return [
+        int(r["company_id"]),
+        int(r["row_id"]),
+        int(r["bom_id"]),
+        int(r["product_tmpl_id"]),
+        r["product_name"],
+        _dec(r["price"], 2),
+        _dec(r["cost"], 2),
+        to_utc(r["write_date"]),
+    ]
+
+
 COMPANY_COLUMNS = ("company_id", "name", "currency", "write_date")
 PARTNER_COLUMNS = ("partner_id", "name", "is_company", "city", "country", "write_date")
 PRODUCT_COLUMNS = (
@@ -450,6 +512,7 @@ GL_LINE_COLUMNS = (
     "credit",
     "balance",
     "tax_line_id",
+    "tax_ids",
     "write_date",
 )
 TAX_COLUMNS = ("tax_id", "company_id", "name", "type_tax_use", "amount", "write_date")
@@ -490,6 +553,17 @@ STOCK_QUANT_COLUMNS = (
     "write_date",
 )
 STOCK_MOVE_COLUMNS = ("company_id", "move_id", "date", "product_id", "qty", "from_usage", "to_usage", "write_date")
+FNB_TAX_COLUMNS = ("tax_id", "company_id", "is_pbjt", "write_date")
+FNB_MENU_COST_COLUMNS = (
+    "company_id",
+    "row_id",
+    "bom_id",
+    "product_tmpl_id",
+    "product_name",
+    "price",
+    "cost",
+    "write_date",
+)
 
 ODOO_JOBS = (
     Job("companies", SQL_COMPANIES, "dim_company", COMPANY_COLUMNS, transform_company),
@@ -500,10 +574,11 @@ ODOO_JOBS = (
     Job("sales_lines_by_order", SQL_SALES_LINES_BY_ORDER, "fact_sales_line", SALES_COLUMNS, transform_sales_line),
     Job("invoices", SQL_INVOICES, "fact_invoice", INVOICE_COLUMNS, transform_invoice),
     Job("taxes", SQL_TAXES, "dim_tax", TAX_COLUMNS, transform_tax),
-    # "_v2": new names start without a watermark, so the first pass reloads every journal item with move_ref and
-    # tax_line_id (03-finance.sql); same write_date, so the reloaded row replaces the old one under FINAL.
-    Job("gl_lines_v2", SQL_GL_LINES, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
-    Job("gl_lines_by_move_v2", SQL_GL_LINES_BY_MOVE, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
+    # "_v3": new names start without a watermark, so the first pass reloads every journal item with the columns
+    # added since (move_ref, tax_line_id: 03-finance.sql; tax_ids: 05-fnb.sql); same write_date, so the reloaded row
+    # replaces the old one under FINAL.
+    Job("gl_lines_v3", SQL_GL_LINES, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
+    Job("gl_lines_by_move_v3", SQL_GL_LINES_BY_MOVE, "fact_gl_line", GL_LINE_COLUMNS, transform_gl_line),
     # Skipped (not failed) where point_of_sale / stock is not installed.
     Job("pos_lines", SQL_POS_LINES, "fact_pos_line", POS_LINE_COLUMNS, transform_pos_line),
     Job("pos_lines_by_order", SQL_POS_LINES_BY_ORDER, "fact_pos_line", POS_LINE_COLUMNS, transform_pos_line),
@@ -517,6 +592,9 @@ ODOO_JOBS = (
     ),
     Job("stock_quants", SQL_STOCK_QUANTS, "fact_stock_quant", STOCK_QUANT_COLUMNS, transform_stock_quant),
     Job("stock_moves", SQL_STOCK_MOVES, "fact_stock_move", STOCK_MOVE_COLUMNS, transform_stock_move),
+    # Skipped where athera_fnb / mrp is not installed.
+    Job("fnb_taxes", SQL_FNB_TAXES, "dim_fnb_tax", FNB_TAX_COLUMNS, transform_fnb_tax),
+    Job("fnb_menu_costs", SQL_FNB_MENU_COSTS, "fact_fnb_menu_cost", FNB_MENU_COST_COLUMNS, transform_fnb_menu_cost),
 )
 
 
@@ -564,4 +642,12 @@ ODOO_RECONCILES = (
         "quant_id",
     ),
     Reconcile("stock_moves_deletes", "SELECT id FROM stock_move WHERE state = 'done'", "fact_stock_move", "move_id"),
+    # Reads athera_is_pbjt only so that the reconcile is skipped, like the load, where athera_fnb is not installed.
+    Reconcile("fnb_taxes_deletes", "SELECT id, athera_is_pbjt FROM account_tax", "dim_fnb_tax", "tax_id"),
+    Reconcile(
+        "fnb_menu_costs_deletes",
+        "SELECT row_id AS id FROM (" + _MENU_COST.format(name="''") + ") m",
+        "fact_fnb_menu_cost",
+        "row_id",
+    ),
 )

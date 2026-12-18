@@ -8,7 +8,13 @@ def test_statements_split_and_drop_comments():
 
 def test_packaged_schema_is_ordered_and_idempotent():
     files = schema_files()
-    assert [n for n, _ in files] == ["01-schema.sql", "02-views.sql", "03-finance.sql", "04-operation.sql"]
+    assert [n for n, _ in files] == [
+        "01-schema.sql",
+        "02-views.sql",
+        "03-finance.sql",
+        "04-operation.sql",
+        "05-fnb.sql",
+    ]
     stmts = [s for _, sql in files for s in statements(sql)]
     assert stmts[0] == "CREATE DATABASE IF NOT EXISTS insight"
     idempotent = (

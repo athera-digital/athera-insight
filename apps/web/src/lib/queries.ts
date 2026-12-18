@@ -12,6 +12,11 @@ export const QUERIES = {
     SELECT company_id, name FROM insight.dim_company FINAL
     WHERE tenant = {tenant:String} AND ${CIDS} AND is_deleted = 0 ORDER BY company_id LIMIT 100`,
 
+  // Industry modules with data for this tenant (lib/roles.ts VERTICALS); dim_fnb_tax is loaded only where
+  // athera_fnb is installed.
+  verticals: `
+    SELECT 'fnb' AS vertical FROM insight.dim_fnb_tax WHERE tenant = {tenant:String} AND is_deleted = 0 LIMIT 1`,
+
   freshness: `
     SELECT max(run_ts) AS last_ok FROM insight.etl_job_run
     WHERE tenant = {tenant:String} AND status = 'ok'`,
@@ -119,6 +124,24 @@ export const QUERIES = {
            toDate(max(last_out)) AS last_out_day
     FROM insight.v_stock_on_hand WHERE tenant = {tenant:String} AND ${COMPANY} AND ${SLOW}
     GROUP BY default_code, product_name, category ORDER BY stock_value DESC LIMIT 200`,
+
+  // FnB (athera_fnb): PBJT per month (v_pbjt_monthly), food cost = COGS / sales (v_food_cost_monthly), current
+  // menu cost per kit BoM (fact_fnb_menu_cost).
+  pbjtMonthly: `
+    SELECT month, sum(base) AS base, sum(tax) AS tax FROM insight.v_pbjt_monthly
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND month BETWEEN toStartOfMonth({from:Date}) AND {to:Date}
+    GROUP BY month ORDER BY month LIMIT 1000`,
+
+  foodCostMonthly: `
+    SELECT month, sum(sales) AS sales, sum(cogs) AS cogs FROM insight.v_food_cost_monthly
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND month BETWEEN toStartOfMonth({from:Date}) AND {to:Date}
+    GROUP BY month ORDER BY month LIMIT 1000`,
+
+  menuCost: `
+    SELECT product_name, price, cost, if(price > 0, round(toFloat64(cost) / toFloat64(price) * 100, 2), 0) AS food_cost_pct
+    FROM insight.fact_fnb_menu_cost FINAL
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND is_deleted = 0
+    ORDER BY food_cost_pct DESC, product_name LIMIT 500`,
 } as const;
 
 export type QueryName = keyof typeof QUERIES;
