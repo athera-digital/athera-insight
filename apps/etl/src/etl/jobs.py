@@ -617,6 +617,50 @@ def transform_3pl_snapshot(r: Row) -> list[Any]:
     ]
 
 
+# --- laundry vertical (Phase 4.4b, athera_laundry): tickets per stage, late, unclaimed ---------------------------
+SQL_LAUNDRY_ORDERS = f"""
+SELECT o.id, o.company_id, o.name, o.partner_id, COALESCE(sl.name, '') AS service_level, o.state, o.date_received,
+       o.date_promised, o.date_ready, o.date_done, o.weight_kg, o.item_count, o.write_date,
+       o.write_date AS _cursor_ts, o.id AS _cursor_id
+FROM athera_laundry_order o
+LEFT JOIN athera_laundry_service_level sl ON sl.id = o.service_level_id
+WHERE {_keyset("o.write_date", "o.id")}
+"""
+
+
+def _opt_utc(value: Any) -> Any:
+    return to_utc(value) if value is not None else None
+
+
+def transform_laundry_order(r: Row) -> list[Any]:
+    return [
+        int(r["company_id"]),
+        int(r["id"]),
+        r["name"] or "",
+        int(r["partner_id"] or 0),
+        r["service_level"] or "",
+        str(r["state"] or ""),
+        to_utc(r["date_received"]),
+        _opt_utc(r["date_promised"]),
+        _opt_utc(r["date_ready"]),
+        _opt_utc(r["date_done"]),
+        _dec(r["weight_kg"], 2),
+        int(r["item_count"] or 0),
+        to_utc(r["write_date"]),
+    ]
+
+
+SQL_LAUNDRY_COMPANIES = f"""
+SELECT c.id, c.athera_laundry_unclaimed_days, c.write_date, c.write_date AS _cursor_ts, c.id AS _cursor_id
+FROM res_company c
+WHERE {_keyset("c.write_date", "c.id")}
+"""
+
+
+def transform_laundry_company(r: Row) -> list[Any]:
+    return [int(r["id"]), int(r["athera_laundry_unclaimed_days"] or 14), to_utc(r["write_date"])]
+
+
 COMPANY_COLUMNS = ("company_id", "name", "currency", "write_date")
 PARTNER_COLUMNS = ("partner_id", "name", "is_company", "city", "country", "write_date")
 PRODUCT_COLUMNS = (
@@ -767,6 +811,22 @@ TPL_SNAPSHOT_COLUMNS = (
     "locations",
     "write_date",
 )
+LAUNDRY_ORDER_COLUMNS = (
+    "company_id",
+    "order_id",
+    "ticket",
+    "partner_id",
+    "service_level",
+    "state",
+    "date_received",
+    "date_promised",
+    "date_ready",
+    "date_done",
+    "weight_kg",
+    "item_count",
+    "write_date",
+)
+LAUNDRY_COMPANY_COLUMNS = ("company_id", "unclaimed_days", "write_date")
 FNB_TAX_COLUMNS = ("tax_id", "company_id", "is_pbjt", "write_date")
 FNB_MENU_COST_COLUMNS = (
     "company_id",
@@ -829,6 +889,15 @@ ODOO_JOBS = (
         transform_3pl_billing,
     ),
     Job("3pl_snapshots", SQL_3PL_SNAPSHOTS, "fact_3pl_snapshot", TPL_SNAPSHOT_COLUMNS, transform_3pl_snapshot),
+    # Skipped where athera_laundry is not installed (missing table / column).
+    Job("laundry_orders", SQL_LAUNDRY_ORDERS, "fact_laundry_order", LAUNDRY_ORDER_COLUMNS, transform_laundry_order),
+    Job(
+        "laundry_companies",
+        SQL_LAUNDRY_COMPANIES,
+        "dim_laundry_company",
+        LAUNDRY_COMPANY_COLUMNS,
+        transform_laundry_company,
+    ),
 )
 
 
@@ -890,4 +959,12 @@ ODOO_RECONCILES = (
     ),
     Reconcile("3pl_billings_deletes", "SELECT id FROM athera_3pl_billing", "fact_3pl_billing", "billing_id"),
     Reconcile("3pl_snapshots_deletes", "SELECT id FROM athera_3pl_snapshot", "fact_3pl_snapshot", "snapshot_id"),
+    Reconcile("laundry_orders_deletes", "SELECT id FROM athera_laundry_order", "fact_laundry_order", "order_id"),
+    # Reads the module column only so that the reconcile is skipped, like the load, where the module is missing.
+    Reconcile(
+        "laundry_companies_deletes",
+        "SELECT id, athera_laundry_unclaimed_days FROM res_company",
+        "dim_laundry_company",
+        "company_id",
+    ),
 )

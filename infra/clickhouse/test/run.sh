@@ -51,4 +51,10 @@ check "3pl billing: newest version, cancelled/no-invoice/deleted left out, owner
   "SELECT billing_id, partner_name, invoice_name, invoice_state, amount_untaxed FROM insight.v_3pl_billing WHERE tenant = 't5' ORDER BY billing_id"
 check "3pl snapshot: newest per day, pallet-days" "PT Pemilik A	8	2.7" \
   "SELECT partner_name, sum(pallets), sum(volume) FROM insight.v_3pl_snapshot WHERE tenant = 't5' GROUP BY partner_name"
+check "laundry: open tickets, newest version, late, unclaimed per company limit (default 14), whole days waiting" "L/1	Bu Sari	washing	1	0	0
+L/2	Bu Sari	ironing	0	0	0
+L/3	Bu Sari	ready	0	1	11
+L/4	Bu Sari	ready	0	0	12
+L/7	Bu Sari	ready	0	0	2" \
+  "SELECT ticket, partner_name, state, is_late, is_unclaimed, days_waiting FROM insight.v_laundry_open WHERE tenant = 't6' ORDER BY ticket"
 echo "all checks passed"
