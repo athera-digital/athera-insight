@@ -82,3 +82,19 @@ INSERT INTO insight.fact_gl_line (tenant, company_id, line_id, move_id, move_nam
 INSERT INTO insight.fact_fnb_menu_cost (tenant, company_id, row_id, bom_id, product_tmpl_id, product_name, price, cost, write_date) VALUES
     ('t3', 1, 1200001, 12, 30, 'Nasi goreng', 25000, 9000, '2026-01-01 00:00:00'),
     ('t3', 1, 1200001, 12, 30, 'Nasi goreng', 25000, 8000, '2026-02-01 00:00:00');
+
+-- Retail (06-retail.sql), own tenant t4: day 1 shop 2 exempt (08) 300 → vat 36 (module keeps VAT for 07/08);
+-- non-luxury goods 1000 + 1001 - 500 (refund) → base 1501,
+-- other 1376 (1375.9), vat 165 (165.12); exempt goods 300; invoiced, draft and collector lines left out; day 2
+-- luxury + STLG 20 % 1000 → other 1000, vat 120, stlg 200.
+INSERT INTO insight.fact_retail_pos_line (tenant, company_id, line_id, order_id, order_ref, order_date, state, config_id, shop, invoiced, trx_code, good_service, non_luxury, stlg_rate, base, booked_tax, write_date) VALUES
+    ('t4', 1, 1, 1, 'T/1', '2026-04-01 10:00:00', 'paid', 2, 'Kasir 1', 0, 'Normal', 'A', 1, 0, 1000, 110, '2026-04-01 00:00:00'),
+    ('t4', 1, 2, 2, 'T/2', '2026-04-01 23:30:00', 'done', 2, 'Kasir 1', 0, 'Normal', 'A', 1, 0, 1001, 110.11, '2026-04-01 00:00:00'),
+    ('t4', 1, 3, 3, 'T/3', '2026-04-01 12:00:00', 'paid', 2, 'Kasir 1', 0, 'Normal', 'A', 1, 0, -500, -55, '2026-04-01 00:00:00'),
+    ('t4', 1, 4, 1, 'T/1', '2026-04-01 10:00:00', 'paid', 2, 'Kasir 1', 0, '08', 'A', 0, 0, 300, 0, '2026-04-01 00:00:00'),
+    ('t4', 1, 5, 4, 'T/4', '2026-04-01 10:00:00', 'paid', 2, 'Kasir 1', 1, 'Normal', 'A', 1, 0, 9999, 999, '2026-04-01 00:00:00'),
+    ('t4', 1, 6, 5, 'T/5', '2026-04-01 10:00:00', 'draft', 2, 'Kasir 1', 0, 'Normal', 'A', 1, 0, 9999, 999, '2026-04-01 00:00:00'),
+    ('t4', 1, 7, 6, 'T/6', '2026-04-01 10:00:00', 'paid', 2, 'Kasir 1', 0, '', 'A', 0, 0, 9999, 999, '2026-04-01 00:00:00'),
+    ('t4', 1, 8, 7, 'T/7', '2026-04-02 10:00:00', 'paid', 2, 'Kasir 1', 0, 'Normal', 'A', 0, 20, 1000, 120, '2026-04-02 00:00:00');
+INSERT INTO insight.dim_module (tenant, module_id, name, state, write_date) VALUES
+    ('t4', 1, 'athera_retail', 'installed', '2026-01-01 00:00:00'), ('t4', 2, 'athera_fnb', 'uninstalled', '2026-01-01 00:00:00');

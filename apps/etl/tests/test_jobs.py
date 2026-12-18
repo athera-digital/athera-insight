@@ -10,14 +10,17 @@ from etl.jobs import (
     ODOO_JOBS,
     POS_LINE_COLUMNS,
     POS_PAYMENT_COLUMNS,
+    RETAIL_LINE_COLUMNS,
     STOCK_MOVE_COLUMNS,
     STOCK_QUANT_COLUMNS,
     internal_group,
+    retail_classify,
     transform_fnb_menu_cost,
     transform_fnb_tax,
     transform_gl_line,
     transform_pos_line,
     transform_pos_payment,
+    transform_retail_line,
     transform_sales_line,
     transform_stock_move,
     transform_stock_quant,
@@ -132,3 +135,35 @@ def test_fnb_transforms():
     }  # fmt: skip
     out = transform_fnb_menu_cost(menu)
     assert len(out) == len(FNB_MENU_COST_COLUMNS) and out[5:7] == [Decimal("25000.00"), Decimal("8333.33")]
+
+
+@pytest.mark.parametrize(
+    ("groups", "expected"),
+    [
+        (["l10n_id_tax_group_non_luxury_goods"], ("Normal", True)),
+        (["l10n_id_tax_group_luxury_goods", "l10n_id_tax_group_stlg"], ("Normal", False)),
+        (["default_tax_group"], ("Normal", False)),
+        (["l10n_id_tax_group_0"], ("07", False)),
+        (["l10n_id_tax_group_exempt"], ("08", False)),
+        (["l10n_id_tax_group_vat_collector", "l10n_id_tax_group_non_luxury_goods"], ("", False)),
+        ([], ("NoVAT", False)),
+        (["some_other_group"], ("NoVAT", False)),
+    ],
+)
+def test_retail_classify(groups, expected):
+    assert retail_classify(groups) == expected
+
+
+def test_retail_line_transform():
+    r = {
+        "company_id": 4, "id": 21, "order_id": 9, "order_ref": "Toko/0001", "date_order": datetime(2026, 12, 1, 3),
+        "state": "paid", "config_id": 2, "shop": "Kasir 1", "invoiced": False,
+        "tax_groups": ["l10n_id_tax_group_non_luxury_goods"], "stlg_rate": 0, "is_service": True,
+        "is_discount": True, "goods_taxes": True, "price_subtotal": "-5000", "price_subtotal_incl": "-5550",
+        "write_date": datetime(2026, 12, 1, 4),
+    }  # fmt: skip
+    out = transform_retail_line(r)
+    assert len(out) == len(RETAIL_LINE_COLUMNS)
+    assert out[8:12] == [0, "Normal", "A", 1]  # discount line follows the goods it discounts
+    assert out[13:15] == [Decimal("-5000.00"), Decimal("-550.00")]
+    assert transform_retail_line({**r, "is_discount": False})[10] == "B"

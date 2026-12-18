@@ -12,10 +12,11 @@ export const QUERIES = {
     SELECT company_id, name FROM insight.dim_company FINAL
     WHERE tenant = {tenant:String} AND ${CIDS} AND is_deleted = 0 ORDER BY company_id LIMIT 100`,
 
-  // Industry modules with data for this tenant (lib/roles.ts VERTICALS); dim_fnb_tax is loaded only where
-  // athera_fnb is installed.
+  // Industry modules installed for this tenant (lib/roles.ts VERTICALS): athera_<vertical> in Odoo.
   verticals: `
-    SELECT 'fnb' AS vertical FROM insight.dim_fnb_tax WHERE tenant = {tenant:String} AND is_deleted = 0 LIMIT 1`,
+    SELECT substring(name, 8) AS vertical FROM insight.dim_module FINAL
+    WHERE tenant = {tenant:String} AND is_deleted = 0 AND state = 'installed' AND name IN ('athera_fnb', 'athera_retail')
+    LIMIT 10`,
 
   freshness: `
     SELECT max(run_ts) AS last_ok FROM insight.etl_job_run
@@ -142,6 +143,29 @@ export const QUERIES = {
     FROM insight.fact_fnb_menu_cost FINAL
     WHERE tenant = {tenant:String} AND ${COMPANY} AND is_deleted = 0
     ORDER BY food_cost_pct DESC, product_name LIMIT 500`,
+
+  // Retail (athera_retail): PPN digunggung of POS receipts not singly invoiced (v_ppn_digunggung rows, rounded like
+  // the module's recap), and what the recap leaves out.
+  ppnDigunggungMonthly: `
+    SELECT toStartOfMonth(day) AS month, sum(base) AS base, sum(other_base) AS other_base, sum(vat) AS vat,
+           sum(stlg) AS stlg, sum(booked_tax) AS booked_tax
+    FROM insight.v_ppn_digunggung
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND day BETWEEN {from:Date} AND {to:Date}
+    GROUP BY month ORDER BY month LIMIT 1000`,
+
+  ppnDigunggungByShop: `
+    SELECT shop, trx_code, good_service, sum(base) AS base, sum(other_base) AS other_base, sum(vat) AS vat,
+           sum(booked_tax) AS booked_tax
+    FROM insight.v_ppn_digunggung
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND day BETWEEN {from:Date} AND {to:Date}
+    GROUP BY shop, trx_code, good_service ORDER BY shop, trx_code, good_service LIMIT 1000`,
+
+  ppnDigunggungLeftOut: `
+    SELECT uniqExactIf(order_id, invoiced = 1) AS invoiced_orders,
+           uniqExactIf(order_id, invoiced = 0 AND trx_code = '') AS collector_orders
+    FROM insight.fact_retail_pos_line FINAL
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND is_deleted = 0 AND state IN ('paid', 'done')
+      AND toDate(order_date) BETWEEN {from:Date} AND {to:Date}`,
 } as const;
 
 export type QueryName = keyof typeof QUERIES;

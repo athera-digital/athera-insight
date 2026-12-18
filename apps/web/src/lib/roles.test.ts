@@ -22,7 +22,9 @@ test("vertical pages only for tenants with the module", () => {
   assert.equal(canOpen(["sales"], "/fnb", ["fnb"]), false);
   assert.equal(canOpen(["admin"], "/fnb"), false);
   assert.deepEqual(allowedPages(undefined, ["fnb"]).at(-1)?.href, "/fnb");
-  assert.deepEqual(toVerticals([{ vertical: "fnb" }, { vertical: "other" }]), ["fnb"]);
+  assert.equal(canOpen(["finance"], "/retail", ["fnb"]), false);
+  assert.equal(canOpen(["finance"], "/retail", ["retail"]), true);
+  assert.deepEqual(toVerticals([{ vertical: "retail" }, { vertical: "fnb" }, { vertical: "other" }]), ["fnb", "retail"]);
 });
 
 test("home page is the first allowed page, else the no-access page", () => {
