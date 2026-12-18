@@ -4,9 +4,9 @@
 export const ROLES = ["admin", "finance", "hr", "inventory", "purchase", "sales"] as const;
 export type Role = (typeof ROLES)[number];
 
-// Industry modules (Athera verticals): a page with a `vertical` shows only for tenants whose mart has that module's
-// data (query `verticals`).
-export const VERTICALS = ["fnb"] as const;
+// Industry modules (Athera verticals): a page with a `vertical` shows only for tenants where the Odoo module
+// athera_<vertical> is installed (query `verticals`).
+export const VERTICALS = ["fnb", "retail"] as const;
 export type Vertical = (typeof VERTICALS)[number];
 
 export const PAGES = [
@@ -18,6 +18,7 @@ export const PAGES = [
   { href: "/tax", label: "Pajak", role: "finance", group: "Keuangan" },
   { href: "/stock", label: "Stok", role: "inventory", group: "Operasional" },
   { href: "/fnb", label: "Food cost & PBJT", role: "finance", group: "Operasional", vertical: "fnb" },
+  { href: "/retail", label: "PPN digunggung", role: "finance", group: "Operasional", vertical: "retail" },
 ] as const satisfies readonly { href: string; label: string; role: Role; group: string; vertical?: Vertical }[];
 
 export type PageHref = (typeof PAGES)[number]["href"];

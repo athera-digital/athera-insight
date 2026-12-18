@@ -42,4 +42,8 @@ check "food cost: income vs expense_direct_cost, posted only" "2026-05-01	250	75
   "SELECT month, sales, cogs FROM insight.v_food_cost_monthly WHERE tenant = 't3' AND month = '2026-05-01'"
 check "menu cost: newest version" "Nasi goreng	25000	8000" \
   "SELECT product_name, price, cost FROM insight.fact_fnb_menu_cost FINAL WHERE tenant = 't3'"
+check "ppn digunggung: rows per day/code, 11/12 rounding, left-out lines, stlg (07/08 keep VAT as the module)" "2026-04-01	08	300	300	36	0	0
+2026-04-01	Normal	1501	1376	165	0	165.11
+2026-04-02	Normal	1000	1000	120	200	120" \
+  "SELECT day, trx_code, base, other_base, vat, stlg, booked_tax FROM insight.v_ppn_digunggung WHERE tenant = 't4' ORDER BY day, trx_code"
 echo "all checks passed"

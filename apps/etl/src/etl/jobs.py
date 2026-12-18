@@ -446,6 +446,117 @@ def transform_fnb_menu_cost(r: Row) -> list[Any]:
     ]
 
 
+# --- installed Athera modules (vertical pages in the web app) ---------------------------------------------------
+
+SQL_MODULES = f"""
+SELECT m.id, m.name, m.state, m.write_date, m.write_date AS _cursor_ts, m.id AS _cursor_id
+FROM ir_module_module m
+WHERE m.name LIKE 'athera%%'
+  AND {_keyset("m.write_date", "m.id")}
+"""
+
+
+def transform_module(r: Row) -> list[Any]:
+    return [int(r["id"]), r["name"], str(r["state"] or ""), to_utc(r["write_date"])]
+
+
+# --- retail vertical (Phase 4.4b, athera_retail): PPN digunggung of POS receipts --------------------------------
+# Mirrors athera.retail.report.ppn_digunggung(): paid/posted POS orders not singly invoiced (account_move set and not
+# one of its session's moves); per line the tax groups of its taxes (l10n_id chart xml ids "<company>_<xmlid>") give
+# the transaction code (retail_classify); discount lines (price_unit < 0) count as goods when an ordinary goods line
+# of the same order has the same taxes. Taxes as stored on the line (tax_ids): fiscal positions are not mapped.
+_RETAIL_SELECT = """
+SELECT l.id, o.company_id, l.order_id, COALESCE(o.name, '') AS order_ref, o.date_order, o.state, o.config_id,
+       COALESCE(cfg.name ->> 'id_ID', cfg.name ->> 'en_US', '') AS shop,
+       (o.account_move IS NOT NULL AND COALESCE(am.pos_session_sales_id, 0) <> o.session_id
+        AND COALESCE(am.pos_session_refunds_id, 0) <> o.session_id) AS invoiced,
+       ARRAY(SELECT DISTINCT substr(d.name, length(o.company_id::text) + 2)
+             FROM account_tax_pos_order_line_rel r
+             JOIN account_tax t ON t.id = r.account_tax_id
+             JOIN ir_model_data d ON d.model = 'account.tax.group' AND d.res_id = t.tax_group_id
+                                 AND d.name LIKE o.company_id::text || '\\_%%'
+             WHERE r.pos_order_line_id = l.id) AS tax_groups,
+       COALESCE((SELECT SUM(t.amount) FROM account_tax_pos_order_line_rel r
+                 JOIN account_tax t ON t.id = r.account_tax_id
+                 JOIN ir_model_data d ON d.model = 'account.tax.group' AND d.res_id = t.tax_group_id
+                 WHERE r.pos_order_line_id = l.id AND d.name = o.company_id::text || '_l10n_id_tax_group_stlg'), 0)
+         AS stlg_rate,
+       pt.type = 'service' AS is_service, l.price_unit < 0 AS is_discount,
+       EXISTS (
+         SELECT 1 FROM pos_order_line g
+         JOIN product_product gp ON gp.id = g.product_id
+         JOIN product_template gt ON gt.id = gp.product_tmpl_id
+         WHERE g.order_id = l.order_id AND gt.type <> 'service' AND g.price_unit >= 0
+           AND ARRAY(SELECT gr.account_tax_id FROM account_tax_pos_order_line_rel gr
+                     WHERE gr.pos_order_line_id = g.id ORDER BY 1)
+             = ARRAY(SELECT lr.account_tax_id FROM account_tax_pos_order_line_rel lr
+                     WHERE lr.pos_order_line_id = l.id ORDER BY 1)
+       ) AS goods_taxes,
+       l.price_subtotal, l.price_subtotal_incl,
+       GREATEST(l.write_date, o.write_date) AS write_date,
+       {ts} AS _cursor_ts, l.id AS _cursor_id
+FROM pos_order_line l
+JOIN pos_order o ON o.id = l.order_id
+JOIN pos_config cfg ON cfg.id = o.config_id
+JOIN product_product pp ON pp.id = l.product_id
+JOIN product_template pt ON pt.id = pp.product_tmpl_id
+LEFT JOIN account_move am ON am.id = o.account_move
+WHERE {where}
+"""
+SQL_RETAIL_LINES = _RETAIL_SELECT.format(ts="l.write_date", where=_keyset("l.write_date", "l.id"))
+SQL_RETAIL_LINES_BY_ORDER = _RETAIL_SELECT.format(ts="o.write_date", where=_keyset("o.write_date", "l.id"))
+
+_GROUP_XMLIDS = {
+    "default_tax_group": "default",
+    "l10n_id_tax_group_non_luxury_goods": "non_luxury",
+    "l10n_id_tax_group_luxury_goods": "luxury",
+    "l10n_id_tax_group_stlg": "stlg",
+    "l10n_id_tax_group_0": "zero",
+    "l10n_id_tax_group_exempt": "exempt",
+    "l10n_id_tax_group_vat_collector": "collector",
+}
+
+
+def retail_classify(tax_groups: Sequence[str]) -> tuple[str, bool]:
+    """(trx_code, non_luxury) as athera_retail `_classify`; trx_code "" = VAT-collector line (left out)."""
+    keys = {_GROUP_XMLIDS[g] for g in tax_groups if g in _GROUP_XMLIDS}
+    if "collector" in keys:
+        return "", False
+    if "zero" in keys:
+        return "07", False
+    if "exempt" in keys:
+        return "08", False
+    if keys & {"non_luxury", "luxury", "default", "stlg"}:
+        return "Normal", "non_luxury" in keys
+    return "NoVAT", False
+
+
+def transform_retail_line(r: Row) -> list[Any]:
+    trx_code, non_luxury = retail_classify(r["tax_groups"] or ())
+    if r["is_discount"]:
+        good_service = "A" if r["goods_taxes"] else "B"
+    else:
+        good_service = "B" if r["is_service"] else "A"
+    return [
+        int(r["company_id"]),
+        int(r["id"]),
+        int(r["order_id"]),
+        r["order_ref"],
+        to_utc(r["date_order"]),
+        str(r["state"] or ""),
+        int(r["config_id"]),
+        str(r["shop"] or ""),
+        1 if r["invoiced"] else 0,
+        trx_code,
+        good_service,
+        1 if non_luxury else 0,
+        _dec(r["stlg_rate"], 4),
+        _dec(r["price_subtotal"], 2),
+        _dec(Decimal(str(r["price_subtotal_incl"] or 0)) - Decimal(str(r["price_subtotal"] or 0)), 2),
+        to_utc(r["write_date"]),
+    ]
+
+
 COMPANY_COLUMNS = ("company_id", "name", "currency", "write_date")
 PARTNER_COLUMNS = ("partner_id", "name", "is_company", "city", "country", "write_date")
 PRODUCT_COLUMNS = (
@@ -553,6 +664,25 @@ STOCK_QUANT_COLUMNS = (
     "write_date",
 )
 STOCK_MOVE_COLUMNS = ("company_id", "move_id", "date", "product_id", "qty", "from_usage", "to_usage", "write_date")
+MODULE_COLUMNS = ("module_id", "name", "state", "write_date")
+RETAIL_LINE_COLUMNS = (
+    "company_id",
+    "line_id",
+    "order_id",
+    "order_ref",
+    "order_date",
+    "state",
+    "config_id",
+    "shop",
+    "invoiced",
+    "trx_code",
+    "good_service",
+    "non_luxury",
+    "stlg_rate",
+    "base",
+    "booked_tax",
+    "write_date",
+)
 FNB_TAX_COLUMNS = ("tax_id", "company_id", "is_pbjt", "write_date")
 FNB_MENU_COST_COLUMNS = (
     "company_id",
@@ -592,6 +722,16 @@ ODOO_JOBS = (
     ),
     Job("stock_quants", SQL_STOCK_QUANTS, "fact_stock_quant", STOCK_QUANT_COLUMNS, transform_stock_quant),
     Job("stock_moves", SQL_STOCK_MOVES, "fact_stock_move", STOCK_MOVE_COLUMNS, transform_stock_move),
+    Job("modules", SQL_MODULES, "dim_module", MODULE_COLUMNS, transform_module),
+    # Skipped where point_of_sale is not installed; loaded for every POS tenant (cheap), shown where athera_retail is.
+    Job("retail_lines", SQL_RETAIL_LINES, "fact_retail_pos_line", RETAIL_LINE_COLUMNS, transform_retail_line),
+    Job(
+        "retail_lines_by_order",
+        SQL_RETAIL_LINES_BY_ORDER,
+        "fact_retail_pos_line",
+        RETAIL_LINE_COLUMNS,
+        transform_retail_line,
+    ),
     # Skipped where athera_fnb / mrp is not installed.
     Job("fnb_taxes", SQL_FNB_TAXES, "dim_fnb_tax", FNB_TAX_COLUMNS, transform_fnb_tax),
     Job("fnb_menu_costs", SQL_FNB_MENU_COSTS, "fact_fnb_menu_cost", FNB_MENU_COST_COLUMNS, transform_fnb_menu_cost),
@@ -642,6 +782,10 @@ ODOO_RECONCILES = (
         "quant_id",
     ),
     Reconcile("stock_moves_deletes", "SELECT id FROM stock_move WHERE state = 'done'", "fact_stock_move", "move_id"),
+    Reconcile(
+        "modules_deletes", "SELECT id FROM ir_module_module WHERE name LIKE 'athera%'", "dim_module", "module_id"
+    ),
+    Reconcile("retail_lines_deletes", "SELECT id FROM pos_order_line", "fact_retail_pos_line", "line_id"),
     # Reads athera_is_pbjt only so that the reconcile is skipped, like the load, where athera_fnb is not installed.
     Reconcile("fnb_taxes_deletes", "SELECT id, athera_is_pbjt FROM account_tax", "dim_fnb_tax", "tax_id"),
     Reconcile(
