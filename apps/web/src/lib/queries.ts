@@ -189,6 +189,26 @@ export const QUERIES = {
     WHERE tenant = {tenant:String} AND ${COMPANY} AND date BETWEEN {from:Date} AND {to:Date}
     GROUP BY partner_id, partner_name ORDER BY pallet_days DESC, partner_name LIMIT 500`,
 
+  // Procurement: confirmed purchase orders (v_purchase_order, company currency, tax excluded). Spend by order date
+  // (date_approve); open = not fully received now, whatever the period; late = Odoo's "Late Receipts" filter.
+  purchaseMonthly: `
+    SELECT toStartOfMonth(date_approve) AS month, sum(amount) AS spend, count() AS orders
+    FROM insight.v_purchase_order
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND toDate(date_approve) BETWEEN {from:Date} AND {to:Date}
+    GROUP BY month ORDER BY month LIMIT 1000`,
+
+  purchaseByVendor: `
+    SELECT vendor, count() AS orders, sum(amount) AS spend
+    FROM insight.v_purchase_order
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND toDate(date_approve) BETWEEN {from:Date} AND {to:Date}
+    GROUP BY partner_id, vendor ORDER BY spend DESC, vendor LIMIT 500`,
+
+  purchaseOpen: `
+    SELECT order_ref, vendor, date_approve, date_planned, amount, amount_open, is_late
+    FROM insight.v_purchase_order
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND to_receive
+    ORDER BY is_late DESC, date_planned, order_ref LIMIT 500`,
+
   // Laundry (athera_laundry): open tickets now per stage, late (past the promised time) and unclaimed (ready longer
   // than the company's limit, as the module's Belum diambil list); tickets received per day in the period.
   laundryStages: `

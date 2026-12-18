@@ -57,4 +57,9 @@ L/3	Bu Sari	ready	0	1	11
 L/4	Bu Sari	ready	0	0	12
 L/7	Bu Sari	ready	0	0	2" \
   "SELECT ticket, partner_name, state, is_late, is_unclaimed, days_waiting FROM insight.v_laundry_open WHERE tenant = 't6' ORDER BY ticket"
+check "purchase: confirmed orders, newest version, open value pro rata, late = Odoo late-receipt rule" "P1	CV Pemasok A	2026-03-05 09:00:00	1500	600	1	1
+P2	PT Pemasok B	2026-04-10 09:00:00	200	200	1	0
+P3	CV Pemasok A	2026-04-01 10:00:00	300	0	0	0
+P6	PT Pemasok B	2026-04-02 10:00:00	90	90	1	0" \
+  "SELECT order_ref, vendor, date_approve, amount, amount_open, to_receive, is_late FROM insight.v_purchase_order WHERE tenant = 't7' ORDER BY order_ref"
 echo "all checks passed"

@@ -11,6 +11,7 @@ from etl.jobs import (
     ODOO_JOBS,
     POS_LINE_COLUMNS,
     POS_PAYMENT_COLUMNS,
+    PURCHASE_LINE_COLUMNS,
     RETAIL_LINE_COLUMNS,
     STOCK_MOVE_COLUMNS,
     STOCK_QUANT_COLUMNS,
@@ -27,6 +28,7 @@ from etl.jobs import (
     transform_laundry_order,
     transform_pos_line,
     transform_pos_payment,
+    transform_purchase_line,
     transform_retail_line,
     transform_sales_line,
     transform_stock_move,
@@ -206,3 +208,16 @@ def test_laundry_transforms():
     assert out[10:12] == [Decimal("3.46"), 0]
     company = {"id": 6, "athera_laundry_unclaimed_days": 10, "write_date": datetime(2026, 12, 1)}
     assert transform_laundry_company(company)[:2] == [6, 10]
+
+
+def test_purchase_line_transform():
+    r = {
+        "id": 11, "company_id": 1, "order_id": 4, "order_ref": "P00004", "partner_id": 9, "state": "purchase",
+        "date_order": datetime(2026, 12, 1, 2), "date_approve": None, "order_date_planned": datetime(2026, 12, 5),
+        "product_id": 30, "product_qty": 10, "qty_received": 4, "qty_invoiced": 0, "price_subtotal": 100,
+        "currency_rate": 0.0000625, "currency": "USD", "open_receipt": True, "write_date": datetime(2026, 12, 1, 3),
+    }  # fmt: skip
+    out = transform_purchase_line(r)
+    assert len(out) == len(PURCHASE_LINE_COLUMNS)
+    assert out[7] is None and out[13:17] == [Decimal("100.00"), Decimal("1600000.00"), "USD", 1]
+    assert transform_purchase_line({**r, "currency_rate": None})[14] == Decimal("100.00")

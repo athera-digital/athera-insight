@@ -130,3 +130,18 @@ INSERT INTO insight.fact_laundry_order (tenant, company_id, order_id, ticket, pa
     ('t6', 1, 6, 'L/6', 50, 'Reguler', 'cancel', now() - INTERVAL 9 DAY, now() - INTERVAL 7 DAY, NULL, NULL, 5, 0, '2026-01-01 00:00:00'),
     ('t6', 1, 7, 'L/7', 50, 'Reguler', 'received', now() - INTERVAL 5 DAY, now() - INTERVAL 3 DAY, NULL, NULL, 1, 0, '2026-01-01 00:00:00'),
     ('t6', 1, 7, 'L/7', 50, 'Reguler', 'ready', now() - INTERVAL 5 DAY, now() - INTERVAL 3 DAY, now() - INTERVAL 2 DAY, NULL, 1, 0, '2026-01-02 00:00:00');
+
+-- Procurement (09-purchase.sql), own tenant t7. P1 confirmed, planned 2 days ago, receipt open, 4/10 received → late,
+-- open 600 of 1500; P2 newest version confirmed, planned in 5 days → not late; P3 fully received → not late;
+-- P6 not received but no open receipt (all done/cancelled) → not late (Odoo rule); P4 draft, P5 cancel left out.
+INSERT INTO insight.dim_partner (tenant, partner_id, name, is_company, city, country, write_date) VALUES
+    ('t7', 60, 'CV Pemasok A', 1, '', 'ID', '2026-01-01 00:00:00'), ('t7', 61, 'PT Pemasok B', 1, '', 'ID', '2026-01-01 00:00:00');
+INSERT INTO insight.fact_purchase_line (tenant, company_id, line_id, order_id, order_ref, partner_id, state, date_order, date_approve, order_date_planned, product_id, qty, qty_received, qty_invoiced, subtotal, subtotal_company, currency, open_receipt, write_date) VALUES
+    ('t7', 1, 1, 1, 'P1', 60, 'purchase', '2026-03-01 09:00:00', '2026-03-05 09:00:00', now() - INTERVAL 2 DAY, 1, 10, 4, 0, 1000, 1000, 'IDR', 1, '2026-03-05 00:00:00'),
+    ('t7', 1, 2, 1, 'P1', 60, 'purchase', '2026-03-01 09:00:00', '2026-03-05 09:00:00', now() - INTERVAL 2 DAY, 2, 5, 5, 5, 500, 500, 'IDR', 1, '2026-03-05 00:00:00'),
+    ('t7', 1, 3, 2, 'P2', 61, 'draft', '2026-04-01 09:00:00', NULL, now() + INTERVAL 5 DAY, 1, 2, 0, 0, 200, 200, 'IDR', 1, '2026-04-01 00:00:00'),
+    ('t7', 1, 3, 2, 'P2', 61, 'purchase', '2026-04-01 09:00:00', '2026-04-10 09:00:00', now() + INTERVAL 5 DAY, 1, 2, 0, 0, 200, 200, 'IDR', 1, '2026-04-10 00:00:00'),
+    ('t7', 1, 4, 3, 'P3', 60, 'purchase', '2026-04-01 09:00:00', '2026-04-01 10:00:00', now() - INTERVAL 9 DAY, 1, 1, 1, 1, 300, 300, 'IDR', 0, '2026-04-01 00:00:00'),
+    ('t7', 1, 5, 4, 'P4', 60, 'draft', '2026-04-01 09:00:00', NULL, now() - INTERVAL 9 DAY, 1, 1, 0, 0, 999, 999, 'IDR', 1, '2026-04-01 00:00:00'),
+    ('t7', 1, 6, 5, 'P5', 60, 'cancel', '2026-04-01 09:00:00', '2026-04-01 10:00:00', now() - INTERVAL 9 DAY, 1, 1, 0, 0, 999, 999, 'IDR', 1, '2026-04-01 00:00:00'),
+    ('t7', 1, 7, 6, 'P6', 61, 'purchase', '2026-04-01 09:00:00', '2026-04-02 10:00:00', now() - INTERVAL 9 DAY, 1, 3, 0, 0, 90, 90, 'IDR', 0, '2026-04-02 00:00:00');

@@ -661,6 +661,52 @@ def transform_laundry_company(r: Row) -> list[Any]:
     return [int(r["id"]), int(r["athera_laundry_unclaimed_days"] or 14), to_utc(r["write_date"])]
 
 
+# --- procurement (Phase 4.5): purchase order lines (purchase + purchase_stock) -----------------------------------
+# State, dates and receipts live on the order: second job by the order's write_date. open_receipt follows Odoo's
+# late-receipt rule (purchase_stock _get_domain_is_late): no receipt, or one not done/cancelled.
+_PURCHASE_SELECT = """
+SELECT l.id, o.company_id, l.order_id, o.name AS order_ref, o.partner_id, o.state, o.date_order, o.date_approve,
+       o.date_planned AS order_date_planned, l.product_id, l.product_qty, l.qty_received, l.qty_invoiced,
+       l.price_subtotal, o.currency_rate, COALESCE(cur.name, '') AS currency,
+       (NOT EXISTS (SELECT 1 FROM purchase_order_stock_picking_rel r WHERE r.purchase_order_id = o.id)
+        OR EXISTS (SELECT 1 FROM purchase_order_stock_picking_rel r
+                   JOIN stock_picking p ON p.id = r.stock_picking_id
+                   WHERE r.purchase_order_id = o.id AND p.state NOT IN ('done', 'cancel'))) AS open_receipt,
+       GREATEST(l.write_date, o.write_date) AS write_date, {ts} AS _cursor_ts, l.id AS _cursor_id
+FROM purchase_order_line l
+JOIN purchase_order o ON o.id = l.order_id
+LEFT JOIN res_currency cur ON cur.id = o.currency_id
+WHERE l.display_type IS NULL AND {where}
+"""
+SQL_PURCHASE_LINES = _PURCHASE_SELECT.format(ts="l.write_date", where=_keyset("l.write_date", "l.id"))
+SQL_PURCHASE_LINES_BY_ORDER = _PURCHASE_SELECT.format(ts="o.write_date", where=_keyset("o.write_date", "l.id"))
+
+
+def transform_purchase_line(r: Row) -> list[Any]:
+    subtotal = Decimal(str(r["price_subtotal"] or 0))
+    rate = Decimal(str(r["currency_rate"] or 0))
+    return [
+        int(r["company_id"]),
+        int(r["id"]),
+        int(r["order_id"]),
+        r["order_ref"] or "",
+        int(r["partner_id"]),
+        str(r["state"] or ""),
+        to_utc(r["date_order"]),
+        _opt_utc(r["date_approve"]),
+        _opt_utc(r["order_date_planned"]),
+        int(r["product_id"] or 0),
+        _dec(r["product_qty"], 3),
+        _dec(r["qty_received"], 3),
+        _dec(r["qty_invoiced"], 3),
+        _dec(subtotal, 2),
+        _dec(subtotal / rate if rate else subtotal, 2),
+        str(r["currency"] or ""),
+        1 if r["open_receipt"] else 0,
+        to_utc(r["write_date"]),
+    ]
+
+
 COMPANY_COLUMNS = ("company_id", "name", "currency", "write_date")
 PARTNER_COLUMNS = ("partner_id", "name", "is_company", "city", "country", "write_date")
 PRODUCT_COLUMNS = (
@@ -827,6 +873,26 @@ LAUNDRY_ORDER_COLUMNS = (
     "write_date",
 )
 LAUNDRY_COMPANY_COLUMNS = ("company_id", "unclaimed_days", "write_date")
+PURCHASE_LINE_COLUMNS = (
+    "company_id",
+    "line_id",
+    "order_id",
+    "order_ref",
+    "partner_id",
+    "state",
+    "date_order",
+    "date_approve",
+    "order_date_planned",
+    "product_id",
+    "qty",
+    "qty_received",
+    "qty_invoiced",
+    "subtotal",
+    "subtotal_company",
+    "currency",
+    "open_receipt",
+    "write_date",
+)
 FNB_TAX_COLUMNS = ("tax_id", "company_id", "is_pbjt", "write_date")
 FNB_MENU_COST_COLUMNS = (
     "company_id",
@@ -889,6 +955,15 @@ ODOO_JOBS = (
         transform_3pl_billing,
     ),
     Job("3pl_snapshots", SQL_3PL_SNAPSHOTS, "fact_3pl_snapshot", TPL_SNAPSHOT_COLUMNS, transform_3pl_snapshot),
+    # Skipped where purchase_stock is not installed.
+    Job("purchase_lines", SQL_PURCHASE_LINES, "fact_purchase_line", PURCHASE_LINE_COLUMNS, transform_purchase_line),
+    Job(
+        "purchase_lines_by_order",
+        SQL_PURCHASE_LINES_BY_ORDER,
+        "fact_purchase_line",
+        PURCHASE_LINE_COLUMNS,
+        transform_purchase_line,
+    ),
     # Skipped where athera_laundry is not installed (missing table / column).
     Job("laundry_orders", SQL_LAUNDRY_ORDERS, "fact_laundry_order", LAUNDRY_ORDER_COLUMNS, transform_laundry_order),
     Job(
@@ -959,6 +1034,12 @@ ODOO_RECONCILES = (
     ),
     Reconcile("3pl_billings_deletes", "SELECT id FROM athera_3pl_billing", "fact_3pl_billing", "billing_id"),
     Reconcile("3pl_snapshots_deletes", "SELECT id FROM athera_3pl_snapshot", "fact_3pl_snapshot", "snapshot_id"),
+    Reconcile(
+        "purchase_lines_deletes",
+        "SELECT id FROM purchase_order_line WHERE display_type IS NULL",
+        "fact_purchase_line",
+        "line_id",
+    ),
     Reconcile("laundry_orders_deletes", "SELECT id FROM athera_laundry_order", "fact_laundry_order", "order_id"),
     # Reads the module column only so that the reconcile is skipped, like the load, where the module is missing.
     Reconcile(
