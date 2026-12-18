@@ -32,7 +32,7 @@ not failed (a tenant without POS has no `pos_order`).
 | 4.4a ✅ | Operation: POS jobs (`pos_order`, `pos_order_line`, `pos_payment` method) + stock (`stock_quant` valuation, `stock_move` done) → pages Penjualan POS (per hour/day, payment method incl. QRIS) and Stok (value, slow movers) | ETL e2e: mart FINAL = Postgres counts/sums; demo scripts' companies show non-zero figures |
 | 4.4b ✅ | (one PR per vertical: fnb ✅, retail ✅, 3pl ✅, laundry ✅) Operation per vertical, only for tenants with the module: food cost (`athera_fnb`), PPN digunggung recap (`athera_retail`), 3PL billing per owner (`athera_3pl`), laundry tickets per stage / overdue / unclaimed (`athera_laundry`) | figures = the module's own report on the same demo company |
 | 4.5 ✅ | Procurement: `purchase_order_line` job → open PO, spend per vendor/month, late receipts | mart = Postgres; page smoke |
-| 4.6 | HR: `hr_employee` (no names in the mart: counts per department/job only) → headcount, joiners/leavers | mart = Postgres; no personal data columns in DDL |
+| 4.6 ✅ | HR: `hr_employee` (no names in the mart: counts per department/job only) → headcount, joiners/leavers | mart = Postgres; no personal data columns in DDL |
 | 4.7 | Release: odoo-shared + erp with roles, Insight `v0.2.0`, owner re-runs `install.sh` for the new grants; check on `demo` tenant | `curl -4` 200, SSO from `demo_prod` per role user, every page shows data, Playwright light/dark shots |
 
 Data minimisation: the mart holds no employee names, no customer contact data beyond what exists today.

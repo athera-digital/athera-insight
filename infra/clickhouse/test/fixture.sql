@@ -145,3 +145,21 @@ INSERT INTO insight.fact_purchase_line (tenant, company_id, line_id, order_id, o
     ('t7', 1, 5, 4, 'P4', 60, 'draft', '2026-04-01 09:00:00', NULL, now() - INTERVAL 9 DAY, 1, 1, 0, 0, 999, 999, 'IDR', 1, '2026-04-01 00:00:00'),
     ('t7', 1, 6, 5, 'P5', 60, 'cancel', '2026-04-01 09:00:00', '2026-04-01 10:00:00', now() - INTERVAL 9 DAY, 1, 1, 0, 0, 999, 999, 'IDR', 1, '2026-04-01 00:00:00'),
     ('t7', 1, 7, 6, 'P6', 61, 'purchase', '2026-04-01 09:00:00', '2026-04-02 10:00:00', now() - INTERVAL 9 DAY, 1, 3, 0, 0, 90, 90, 'IDR', 0, '2026-04-02 00:00:00');
+
+-- HR (10-hr.sql), own tenant t8. E1 employed (Dapur/Koki); E2 left 2026-02-15 (archived), older version first;
+-- E3 joined 2026-03-01, no department; E4 archived without departure → left out; E5 deleted → left out;
+-- E6 departure in the future, still employed. Department 2 renamed (newest name wins).
+INSERT INTO insight.dim_hr_department (tenant, department_id, company_id, name, write_date) VALUES
+    ('t8', 1, 1, 'Dapur', '2026-01-01 00:00:00'), ('t8', 2, 1, 'Kasir', '2026-01-01 00:00:00'),
+    ('t8', 2, 1, 'Kasir & Pelayan', '2026-02-01 00:00:00');
+INSERT INTO insight.dim_hr_job (tenant, job_id, company_id, name, write_date) VALUES
+    ('t8', 1, 1, 'Koki', '2026-01-01 00:00:00'), ('t8', 2, 1, 'Kasir', '2026-01-01 00:00:00');
+INSERT INTO insight.fact_hr_employee (tenant, company_id, employee_id, department_id, job_id, active, date_joined, date_left, write_date, is_deleted) VALUES
+    ('t8', 1, 1, 1, 1, 1, '2025-06-01', NULL, '2026-01-01 00:00:00', 0),
+    ('t8', 1, 2, 2, 2, 1, '2025-09-01', NULL, '2026-01-01 00:00:00', 0),
+    ('t8', 1, 2, 2, 2, 0, '2025-09-01', '2026-02-15', '2026-02-16 00:00:00', 0),
+    ('t8', 1, 3, 0, 2, 1, '2026-03-01', NULL, '2026-03-01 00:00:00', 0),
+    ('t8', 1, 4, 1, 1, 0, '2025-01-01', NULL, '2026-01-01 00:00:00', 0),
+    ('t8', 1, 5, 1, 1, 1, '2025-01-01', NULL, '2026-01-01 00:00:00', 0),
+    ('t8', 1, 5, 1, 1, 1, '2025-01-01', NULL, '2026-01-02 00:00:00', 1),
+    ('t8', 1, 6, 2, 2, 1, '2025-01-01', '2099-01-31', '2026-01-01 00:00:00', 0);

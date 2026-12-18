@@ -7,6 +7,7 @@ from etl import config
 from etl.jobs import (
     FNB_MENU_COST_COLUMNS,
     GL_LINE_COLUMNS,
+    HR_EMPLOYEE_COLUMNS,
     LAUNDRY_ORDER_COLUMNS,
     ODOO_JOBS,
     POS_LINE_COLUMNS,
@@ -24,6 +25,8 @@ from etl.jobs import (
     transform_fnb_menu_cost,
     transform_fnb_tax,
     transform_gl_line,
+    transform_hr_employee,
+    transform_hr_name,
     transform_laundry_company,
     transform_laundry_order,
     transform_pos_line,
@@ -221,3 +224,19 @@ def test_purchase_line_transform():
     assert len(out) == len(PURCHASE_LINE_COLUMNS)
     assert out[7] is None and out[13:17] == [Decimal("100.00"), Decimal("1600000.00"), "USD", 1]
     assert transform_purchase_line({**r, "currency_rate": None})[14] == Decimal("100.00")
+
+
+def test_hr_transforms():
+    r = {
+        "id": 5, "company_id": 1, "department_id": None, "job_id": 3, "active": True,
+        "date_joined": date(2025, 3, 1), "date_left": None, "write_date": datetime(2026, 12, 1, 3),
+    }  # fmt: skip
+    out = transform_hr_employee(r)
+    assert len(out) == len(HR_EMPLOYEE_COLUMNS)
+    assert out[:7] == [1, 5, 0, 3, 1, date(2025, 3, 1), None]
+    assert transform_hr_employee({**r, "active": False, "date_left": date(2026, 1, 31)})[4:7] == [
+        0, date(2025, 3, 1), date(2026, 1, 31)]  # fmt: skip
+    # A departure before the current join date belongs to an earlier employment (re-hire): not a leaver.
+    assert transform_hr_employee({**r, "date_left": date(2024, 6, 30)})[6] is None
+    name = {"id": 2, "company_id": None, "name": "Dapur", "write_date": datetime(2026, 12, 1)}
+    assert transform_hr_name(name)[:3] == [2, 0, "Dapur"]

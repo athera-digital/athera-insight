@@ -1,3 +1,5 @@
+import re
+
 from etl.schema import schema_files, statements
 
 
@@ -18,6 +20,7 @@ def test_packaged_schema_is_ordered_and_idempotent():
         "07-3pl.sql",
         "08-laundry.sql",
         "09-purchase.sql",
+        "10-hr.sql",
     ]
     stmts = [s for _, sql in files for s in statements(sql)]
     assert stmts[0] == "CREATE DATABASE IF NOT EXISTS insight"
@@ -29,3 +32,16 @@ def test_packaged_schema_is_ordered_and_idempotent():
     )
     for s in stmts:
         assert s.startswith(idempotent), s
+
+
+def test_hr_tables_hold_no_personal_data():
+    # Data minimisation (Phase 4.6): employee rows carry ids, department, job, status and dates only.
+    sql = dict(schema_files())["10-hr.sql"]
+    tables = re.findall(r"CREATE TABLE IF NOT EXISTS insight\.(\w+)\s*\((.*?)\)\s*ENGINE", sql, re.S)
+    cols = {t: [line.split()[0] for line in body.strip().splitlines()] for t, body in tables}
+    meta = ["tenant", "write_date", "is_deleted", "_loaded_at"]
+    assert sorted(cols["fact_hr_employee"]) == sorted(
+        meta + ["company_id", "employee_id", "department_id", "job_id", "active", "date_joined", "date_left"]
+    )
+    assert sorted(cols["dim_hr_department"]) == sorted(meta + ["department_id", "company_id", "name"])
+    assert sorted(cols["dim_hr_job"]) == sorted(meta + ["job_id", "company_id", "name"])
