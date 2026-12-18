@@ -16,6 +16,7 @@ export const PAGES = [
   { href: "/receivables", label: "Piutang & utang", role: "finance", group: "Keuangan" },
   { href: "/pnl", label: "Laba rugi", role: "finance", group: "Keuangan" },
   { href: "/tax", label: "Pajak", role: "finance", group: "Keuangan" },
+  { href: "/purchase", label: "Pembelian", role: "purchase", group: "Pembelian" },
   { href: "/stock", label: "Stok", role: "inventory", group: "Operasional" },
   { href: "/fnb", label: "Food cost & PBJT", role: "finance", group: "Operasional", vertical: "fnb" },
   { href: "/retail", label: "PPN digunggung", role: "finance", group: "Operasional", vertical: "retail" },

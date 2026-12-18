@@ -7,8 +7,9 @@ const hrefs = (roles: Parameters<typeof allowedPages>[0]) => allowedPages(roles)
 test("pages follow roles", () => {
   assert.deepEqual(hrefs(["sales"]), ["/sales", "/pos"]);
   assert.deepEqual(hrefs(["inventory"]), ["/stock"]);
+  assert.deepEqual(hrefs(["purchase"]), ["/purchase"]);
   assert.deepEqual(hrefs(["finance"]), ["/cash", "/receivables", "/pnl", "/tax"]);
-  const all = ["/sales", "/pos", "/cash", "/receivables", "/pnl", "/tax", "/stock"];
+  const all = ["/sales", "/pos", "/cash", "/receivables", "/pnl", "/tax", "/purchase", "/stock"];
   assert.deepEqual(hrefs(["admin"]), all);
   assert.deepEqual(hrefs(undefined), all);
   assert.deepEqual(hrefs([]), []);
@@ -27,6 +28,8 @@ test("vertical pages only for tenants with the module", () => {
   assert.equal(canOpen(["finance"], "/3pl", ["retail"]), false);
   assert.equal(canOpen(["finance"], "/3pl", ["3pl"]), true);
   assert.equal(canOpen(["inventory"], "/3pl", ["3pl"]), false);
+  assert.equal(canOpen(["purchase"], "/purchase"), true);
+  assert.equal(canOpen(["inventory"], "/purchase"), false);
   assert.equal(canOpen(["sales"], "/laundry", ["laundry"]), true);
   assert.equal(canOpen(["sales"], "/laundry", ["3pl"]), false);
   assert.equal(canOpen(["finance"], "/laundry", ["laundry"]), false);
