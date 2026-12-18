@@ -7,6 +7,7 @@ from etl import config
 from etl.jobs import (
     FNB_MENU_COST_COLUMNS,
     GL_LINE_COLUMNS,
+    LAUNDRY_ORDER_COLUMNS,
     ODOO_JOBS,
     POS_LINE_COLUMNS,
     POS_PAYMENT_COLUMNS,
@@ -22,6 +23,8 @@ from etl.jobs import (
     transform_fnb_menu_cost,
     transform_fnb_tax,
     transform_gl_line,
+    transform_laundry_company,
+    transform_laundry_order,
     transform_pos_line,
     transform_pos_payment,
     transform_retail_line,
@@ -188,3 +191,18 @@ def test_3pl_transforms():
     }  # fmt: skip
     out = transform_3pl_snapshot(snap)
     assert len(out) == len(TPL_SNAPSHOT_COLUMNS) and out[5:8] == [4, Decimal("1.235"), 0]
+
+
+def test_laundry_transforms():
+    r = {
+        "id": 7, "company_id": 6, "name": "LDR/0007", "partner_id": 50, "service_level": "Express",
+        "state": "received", "date_received": datetime(2026, 12, 1, 2), "date_promised": datetime(2026, 12, 1, 8),
+        "date_ready": None, "date_done": None, "weight_kg": 3.456, "item_count": None,
+        "write_date": datetime(2026, 12, 1, 2),
+    }  # fmt: skip
+    out = transform_laundry_order(r)
+    assert len(out) == len(LAUNDRY_ORDER_COLUMNS)
+    assert out[7] == datetime(2026, 12, 1, 8, tzinfo=UTC) and out[8:10] == [None, None]
+    assert out[10:12] == [Decimal("3.46"), 0]
+    company = {"id": 6, "athera_laundry_unclaimed_days": 10, "write_date": datetime(2026, 12, 1)}
+    assert transform_laundry_company(company)[:2] == [6, 10]

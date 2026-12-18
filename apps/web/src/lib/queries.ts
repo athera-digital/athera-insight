@@ -15,7 +15,7 @@ export const QUERIES = {
   // Industry modules installed for this tenant (lib/roles.ts VERTICALS): athera_<vertical> in Odoo.
   verticals: `
     SELECT substring(name, 8) AS vertical FROM insight.dim_module FINAL
-    WHERE tenant = {tenant:String} AND is_deleted = 0 AND state = 'installed' AND name IN ('athera_fnb', 'athera_retail', 'athera_3pl')
+    WHERE tenant = {tenant:String} AND is_deleted = 0 AND state = 'installed' AND name IN ('athera_fnb', 'athera_retail', 'athera_3pl', 'athera_laundry')
     LIMIT 10`,
 
   freshness: `
@@ -188,6 +188,28 @@ export const QUERIES = {
     FROM insight.v_3pl_snapshot
     WHERE tenant = {tenant:String} AND ${COMPANY} AND date BETWEEN {from:Date} AND {to:Date}
     GROUP BY partner_id, partner_name ORDER BY pallet_days DESC, partner_name LIMIT 500`,
+
+  // Laundry (athera_laundry): open tickets now per stage, late (past the promised time) and unclaimed (ready longer
+  // than the company's limit, as the module's Belum diambil list); tickets received per day in the period.
+  laundryStages: `
+    SELECT state, count() AS tickets, sum(weight_kg) AS kg, sum(item_count) AS items, countIf(is_late) AS late,
+           countIf(is_unclaimed) AS unclaimed
+    FROM insight.v_laundry_open
+    WHERE tenant = {tenant:String} AND ${COMPANY}
+    GROUP BY state LIMIT 10`,
+
+  laundryAttention: `
+    SELECT ticket, partner_name, service_level, state, date_promised, date_ready, days_waiting, is_late, is_unclaimed
+    FROM insight.v_laundry_open
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND (is_late OR is_unclaimed)
+    ORDER BY is_unclaimed DESC, ifNull(date_ready, date_promised), ticket LIMIT 500`,
+
+  laundryReceivedDaily: `
+    SELECT toDate(date_received) AS day, count() AS tickets, sum(weight_kg) AS kg, sum(item_count) AS items
+    FROM insight.fact_laundry_order FINAL
+    WHERE tenant = {tenant:String} AND ${COMPANY} AND is_deleted = 0 AND state != 'cancel'
+      AND toDate(date_received) BETWEEN {from:Date} AND {to:Date}
+    GROUP BY day ORDER BY day LIMIT 1000`,
 } as const;
 
 export type QueryName = keyof typeof QUERIES;

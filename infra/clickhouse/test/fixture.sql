@@ -114,3 +114,19 @@ INSERT INTO insight.fact_3pl_snapshot (tenant, company_id, snapshot_id, contract
     ('t5', 1, 1, 1, 40, '2026-11-01', 4, 1.5, 4, '2026-11-01 00:00:00'),
     ('t5', 1, 1, 1, 40, '2026-11-01', 5, 1.5, 4, '2026-11-02 00:00:00'),
     ('t5', 1, 2, 1, 40, '2026-11-02', 3, 1.2, 3, '2026-11-02 00:00:00');
+
+-- Laundry (08-laundry.sql), own tenant t6, times relative to now(): company 1 limit 10 days, company 2 no row (14).
+-- 1 washing, promised 1 h ago → late; 2 ironing, promised in 5 h; 3 ready 11 days → unclaimed (c1 limit 10);
+-- 4 ready 12 days in c2 → not unclaimed (14); 5 done and 6 cancel left out; 7 received then (newer) ready 2 days.
+INSERT INTO insight.dim_partner (tenant, partner_id, name, is_company, city, country, write_date) VALUES
+    ('t6', 50, 'Bu Sari', 0, '', 'ID', '2026-01-01 00:00:00');
+INSERT INTO insight.dim_laundry_company (tenant, company_id, unclaimed_days, write_date) VALUES ('t6', 1, 10, '2026-01-01 00:00:00');
+INSERT INTO insight.fact_laundry_order (tenant, company_id, order_id, ticket, partner_id, service_level, state, date_received, date_promised, date_ready, date_done, weight_kg, item_count, write_date) VALUES
+    ('t6', 1, 1, 'L/1', 50, 'Reguler', 'washing', now() - INTERVAL 3 DAY, now() - INTERVAL 1 HOUR, NULL, NULL, 3.5, 0, '2026-01-01 00:00:00'),
+    ('t6', 1, 2, 'L/2', 50, 'Express', 'ironing', now() - INTERVAL 1 HOUR, now() + INTERVAL 5 HOUR, NULL, NULL, 2, 0, '2026-01-01 00:00:00'),
+    ('t6', 1, 3, 'L/3', 50, 'Reguler', 'ready', now() - INTERVAL 14 DAY, now() - INTERVAL 12 DAY, now() - INTERVAL 11 DAY, NULL, 4, 0, '2026-01-01 00:00:00'),
+    ('t6', 2, 4, 'L/4', 50, 'Reguler', 'ready', now() - INTERVAL 14 DAY, now() - INTERVAL 13 DAY, now() - INTERVAL 12 DAY, NULL, 0, 2, '2026-01-01 00:00:00'),
+    ('t6', 1, 5, 'L/5', 50, 'Reguler', 'done', now() - INTERVAL 9 DAY, now() - INTERVAL 7 DAY, now() - INTERVAL 7 DAY, now() - INTERVAL 6 DAY, 5, 0, '2026-01-01 00:00:00'),
+    ('t6', 1, 6, 'L/6', 50, 'Reguler', 'cancel', now() - INTERVAL 9 DAY, now() - INTERVAL 7 DAY, NULL, NULL, 5, 0, '2026-01-01 00:00:00'),
+    ('t6', 1, 7, 'L/7', 50, 'Reguler', 'received', now() - INTERVAL 5 DAY, now() - INTERVAL 3 DAY, NULL, NULL, 1, 0, '2026-01-01 00:00:00'),
+    ('t6', 1, 7, 'L/7', 50, 'Reguler', 'ready', now() - INTERVAL 5 DAY, now() - INTERVAL 3 DAY, now() - INTERVAL 2 DAY, NULL, 1, 0, '2026-01-02 00:00:00');
