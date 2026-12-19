@@ -67,7 +67,8 @@ INSERT INTO insight.fact_stock_move (tenant, company_id, move_id, date, product_
     ('t1', 1, 3, '2026-03-05 09:00:00', 30, 1, 'internal', 'internal', '2026-03-05 00:00:00'),
     ('t1', 1, 4, '2026-01-05 09:00:00', 32, 5, 'supplier', 'internal', '2026-01-05 00:00:00');
 
--- FnB (05-fnb.sql), own tenant so the other views' checks stay as they are: tax 21 = PBJT 10 %, tax 20 = PPN; income 601 and COGS 602; menu cost.
+-- FnB (05-fnb.sql), own tenant so the other views' checks stay as they are: tax 21 = PBJT 10 %, tax 20 = PPN; income 601 and COGS 602; menu cost;
+-- company 2 has no PBJT tax (not FnB), so its sales stay out of food cost.
 INSERT INTO insight.dim_fnb_tax (tenant, tax_id, company_id, is_pbjt, write_date) VALUES
     ('t3', 20, 1, 0, '2026-01-01 00:00:00'), ('t3', 21, 1, 1, '2026-01-01 00:00:00');
 INSERT INTO insight.dim_gl_account (tenant, account_id, code, name, account_type, internal_group, active, write_date) VALUES
@@ -78,7 +79,8 @@ INSERT INTO insight.fact_gl_line (tenant, company_id, line_id, move_id, move_nam
     ('t3', 1, 9002, 900, 'POSS/1', '', 'entry', 'posted', 1, 601, NULL, '2026-05-10', 0, 50, -50, NULL, [20], '2026-05-10 00:00:00'),
     ('t3', 1, 9003, 900, 'POSS/1', '', 'entry', 'posted', 1, 2, NULL, '2026-05-10', 0, 20, -20, 21, [], '2026-05-10 00:00:00'),
     ('t3', 1, 9004, 900, 'POSS/1', '', 'entry', 'posted', 1, 602, NULL, '2026-05-10', 75, 0, 75, NULL, [], '2026-05-10 00:00:00'),
-    ('t3', 1, 9005, 901, 'POSS/2', '', 'entry', 'draft', 1, 601, NULL, '2026-05-11', 0, 999, -999, NULL, [21], '2026-05-11 00:00:00');
+    ('t3', 1, 9005, 901, 'POSS/2', '', 'entry', 'draft', 1, 601, NULL, '2026-05-11', 0, 999, -999, NULL, [21], '2026-05-11 00:00:00'),
+    ('t3', 2, 9006, 902, 'INV/1', '', 'out_invoice', 'posted', 1, 601, NULL, '2026-05-12', 0, 5000, -5000, NULL, [20], '2026-05-12 00:00:00');
 INSERT INTO insight.fact_fnb_menu_cost (tenant, company_id, row_id, bom_id, product_tmpl_id, product_name, price, cost, write_date) VALUES
     ('t3', 1, 1200001, 12, 30, 'Nasi goreng', 25000, 9000, '2026-01-01 00:00:00'),
     ('t3', 1, 1200001, 12, 30, 'Nasi goreng', 25000, 8000, '2026-02-01 00:00:00');

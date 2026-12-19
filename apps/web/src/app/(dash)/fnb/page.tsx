@@ -29,7 +29,7 @@ export default async function FnbPage({ searchParams }: PageProps<"/fnb">) {
     <>
       <FilterBar filters={filters} companies={companies} controls={["range"]} />
       <div className="tiles">
-        <StatTile label="Food cost" value={pct(cogs, sales)} note="HPP ÷ penjualan, jurnal terposting" />
+        <StatTile label="Food cost" value={pct(cogs, sales)} note="HPP ÷ penjualan, perusahaan FnB, jurnal terposting" />
         <StatTile label="Penjualan" value={fmtCompact(sales)} note={`Rp ${fmtFull(sales)}`} />
         <StatTile label="HPP" value={fmtCompact(cogs)} note={`Rp ${fmtFull(cogs)}`} />
         <StatTile label="PBJT terutang" value={fmtCompact(tax)} note={`DPP Rp ${fmtFull(base)}`} />
