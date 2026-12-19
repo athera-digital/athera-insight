@@ -38,8 +38,8 @@ check "stock: owned only, qty x cost, last outgoing move (internal transfers ign
   "SELECT product_id, product_name, quantity, value, last_out FROM insight.v_stock_on_hand WHERE tenant = 't1' ORDER BY product_id"
 check "pbjt: base = lines taxed with PBJT, tax = PBJT tax lines, draft excluded" "2026-05-01	200	20" \
   "SELECT month, base, tax FROM insight.v_pbjt_monthly WHERE tenant = 't3'"
-check "food cost: income vs expense_direct_cost, posted only" "2026-05-01	250	75" \
-  "SELECT month, sales, cogs FROM insight.v_food_cost_monthly WHERE tenant = 't3' AND month = '2026-05-01'"
+check "food cost: income vs expense_direct_cost, posted only, FnB (PBJT) companies only" "1	2026-05-01	250	75" \
+  "SELECT company_id, month, sales, cogs FROM insight.v_food_cost_monthly WHERE tenant = 't3' AND month = '2026-05-01'"
 check "menu cost: newest version" "Nasi goreng	25000	8000" \
   "SELECT product_name, price, cost FROM insight.fact_fnb_menu_cost FINAL WHERE tenant = 't3'"
 check "ppn digunggung: rows per day/code, 11/12 rounding, left-out lines, stlg (07/08 keep VAT as the module)" "2026-04-01	08	300	300	36	0	0

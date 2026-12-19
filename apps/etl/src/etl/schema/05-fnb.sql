@@ -69,4 +69,8 @@ INNER JOIN (
     WHERE account_type IN ('income', 'expense_direct_cost')
 ) AS a ON a.tenant = g.tenant AND a.account_id = g.account_id
 WHERE g.parent_state = 'posted'
+  -- FnB companies only (those with a PBJT tax, made by the athera_fnb setup), as the Odoo report is per FnB company.
+  AND (g.tenant, g.company_id) IN (
+      SELECT tenant, company_id FROM insight.dim_fnb_tax FINAL WHERE is_pbjt = 1 AND is_deleted = 0
+  )
 GROUP BY tenant, company_id, month;
