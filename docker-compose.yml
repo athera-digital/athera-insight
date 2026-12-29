@@ -20,7 +20,7 @@ services:
         condition: service_healthy
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.8.58.3@sha256:7688192a3311f664cc0ca0629a1f8e6b89ccfd37c13622e4e7cbd9a779155f82
+    image: clickhouse/clickhouse-server:26.8.76.5@sha256:3aaf0caa693307e5ca94343823afd24d0f3f518eddf1b3ecf887c6283e396ea2
     environment:
       CLICKHOUSE_DB: insight
       CLICKHOUSE_USER: ${CLICKHOUSE_USER}
